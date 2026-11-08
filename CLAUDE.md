@@ -89,7 +89,7 @@ product that used it.
 ## How to check your work
 
 ```bash
-npm run build && npm test          # 37 files, 607 unit tests
+npm run build && npm test          # 37 files, 621 unit tests
 npm run e2e                        # 45 Playwright tests, unpacked extension vs fixtures/site
 npm run pack:check                 # before a publish: the two packages as npm would send them
 node packages/walkd/bin/walkd.js status
