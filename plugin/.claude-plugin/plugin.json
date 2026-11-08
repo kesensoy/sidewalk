@@ -1,7 +1,7 @@
 {
   "name": "sidewalk",
   "version": "1.2.1",
-  "description": "Walk what your agent built, in a side panel. Adds the sidewalk MCP server and the walk-author skill.",
+  "description": "Walk what your agent built, in a side panel. Two skills: one sets up the sidewalk server and panel with you, one writes the walk.",
   "icon": "./.claude-plugin/icon.png",
   "author": { "name": "Kevin Esensoy", "url": "https://github.com/kesensoy" },
   "homepage": "https://sidewalk.sh",
@@ -10,11 +10,5 @@
   "supportUrl": "https://github.com/kesensoy/sidewalk/issues",
   "privacyPolicyUrl": "https://sidewalk.sh/privacy",
   "license": "MIT",
-  "keywords": ["walkthrough", "qa", "mcp", "agent", "chrome"],
-  "mcpServers": {
-    "sidewalk": {
-      "command": "npx",
-      "args": ["-y", "sidewalk-mcp@1.2.1"]
-    }
-  }
+  "keywords": ["walkthrough", "qa", "mcp", "agent", "chrome"]
 }

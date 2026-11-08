@@ -5,9 +5,12 @@ description: Use when writing a walkthrough for a person to walk in the sidewalk
 
 # Writing a walk for the sidewalk pane
 
-The same text ships as the sidewalk MCP server's instructions, so an agent that
-connects has it already. This file is for projects that want it in their tree.
-Change `packages/sidewalk-mcp/src/instructions.ts` and this file together.
+No `walk_open` among your tools means the sidewalk server is not connected.
+Read the setup skill first; nothing below works without it.
+
+The server's instructions carry this text, and the rules for the fields this
+file leaves out. Change `packages/sidewalk-mcp/src/instructions.ts` and this
+file together.
 
 ## First — the five lines the loop cannot run without
 
@@ -40,10 +43,9 @@ Some clients cut long instructions short, so these come before everything else.
 ## Is anybody watching
 
 `viewers` is how many panels hold walkd's stream. At 0 nobody is watching: tell
-the person to open the sidewalk side panel. If they say it asks for a token, give
-them: `npx -y sidewalk-walkd token --copy`. It puts the token on their clipboard
-for a short while, and they paste it into the panel's gear. Never ask for the
-token and never print one.
+the person to open the sidewalk side panel and press Connect. If Connect does
+not work, the panel's gear shows the command to run and the field to paste
+into. Never ask the person for that value and never print it.
 
 `walk_open` returns it, and so does a `walk_wait` that comes back empty.
 `started: true` on `walk_open` means this session started walkd itself, so the
@@ -112,23 +114,9 @@ nobody.
 - Plain words, written for the person: what they do, what they should see,
   what makes it a pass. No finding codes, no internal names, no jargon. One
   idea per line.
-- `secrets: [{label, value}]` (max 4) on a look, sequence or info item puts a
-  Copy button on the card; the person copies the value themselves. Values are
-  held in the daemon's memory, never written to its record, never echoed back
-  in `walk_read`, and gone after a daemon restart (re-add the item).
-  The daemon has a token, not a login. It hands a value only to a caller that has its token. What can still read a value is a program that can read the person's files. Demo keys and test accounts only, never a production credential. Never put a secret in do/see/pass text.
-- When you must not hold the value yourself, name a file instead:
-  `{label, file: "operator-key.txt"}` — a bare filename, no path. The daemon
-  reads it from its own `secrets/` folder under its data dir (a regular file,
-  at most 64 KB); a file that is missing, not a regular file, over the limit
-  or unreadable refuses the add, with the reason and the folder in the
-  message, so tell the person to put the file there.
-  The value does not pass through you. On a card that carries secrets the pane reports page text as its length, so a text expect's seen, buildId and the console tail come back as "(redacted, 24 chars)". On a card that carries a secret, the answer's page URL is cut to its origin and path. The screenshot is the exception: it is a picture of the site and shows whatever the site shows after the paste. Say to paste into a password field, or to turn screenshots down in the gear. A file secret survives a daemon restart.
 - Reply to an `ask` with a new info or question item, `supersedes` set to the
   asked item's id: that is what marks the ask answered (`walk_read` lists the
-  ones still open under `openAsks`). A `supersedes` naming anything but an item
-  with an open ask is refused, and the refusal lists the walk's open asks.
-  `walk_withdraw` only when an
+  ones still open under `openAsks`). `walk_withdraw` only when an
   item was wrong, not when a page is not ready — `expect` handles that.
 
 ## Reading verdicts

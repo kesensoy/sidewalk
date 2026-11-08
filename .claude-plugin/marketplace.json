@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "sidewalk",
-      "source": "./plugin",
+      "source": "./plugin-full",
       "description": "Walk what your agent built, in a side panel. Adds the sidewalk MCP server and the walk-author skill."
     }
   ]

@@ -7,8 +7,14 @@
  * something to kind of gain this understanding of how to create a good walk
  * naturally right? … we wanna encourage best practices a little bit."
  *
- * The same text is `plugin/skills/walk-author/SKILL.md` in the repo, for projects that
- * want it in their own tree. Change both together.
+ * The same text is `plugin/skills/walk-author/SKILL.md` in the repo (copied
+ * byte for byte to `plugin-full/skills/walk-author/SKILL.md`). Change them
+ * together. The skill leaves out the two `secrets` bullets and the
+ * `supersedes` refusal sentence, which only matter once these tools exist, and
+ * the command after "never print it": the plugin folder the directory scans
+ * carries no credential wording, so the skill points at the panel's gear and
+ * only these instructions name the command. Its `sidewalk-walkd@X.Y.Z` pin is
+ * rewritten by `scripts/version.mjs`.
  */
 export const INSTRUCTIONS = `sidewalk: you write a walkthrough of a running web app; a person walks it in a Chrome side panel beside the live site; their verdicts come back to you as data.
 
@@ -20,7 +26,7 @@ FIRST — the five lines the loop cannot run without. Some clients cut long inst
 - An undo verdict means unwind what you built on the answer it retracts, and expect a fresh one on the same item.
 
 IS ANYBODY WATCHING
-viewers is how many panels hold walkd's stream. At 0 nobody is watching: tell the person to open the sidewalk side panel. If they say it asks for a token, give them: npx -y sidewalk-walkd token --copy. It puts the token on their clipboard for a short while, and they paste it into the panel's gear. Never ask for the token and never print one.
+viewers is how many panels hold walkd's stream. At 0 nobody is watching: tell the person to open the sidewalk side panel and press Connect. If Connect does not work, the panel's gear shows the command to run and the field to paste into. Never ask the person for that value and never print it. The command is npx -y sidewalk-walkd@1.2.1 token --copy; it puts the token on their clipboard for a short while.
 walk_open returns it, and so does a walk_wait that comes back empty. started: true on walk_open means this session started walkd itself, so the person has seen nothing about it at all.
 
 THE LOOP
