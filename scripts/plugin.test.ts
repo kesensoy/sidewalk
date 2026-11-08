@@ -164,7 +164,7 @@ describe("the directory edition, plugin/", () => {
 
   it("ships only the file types the directory accepts, and no symlink", () => {
     const files = tracked(walk("plugin"));
-    expect(files.filter(f => !/\.(md|json|png|txt)$/.test(f) && path.basename(f) !== "LICENSE")).toEqual([]);
+    expect(files.filter(f => !/\.(md|json|png)$/.test(f) && path.basename(f) !== "LICENSE")).toEqual([]);
     expect(files.filter(f => fs.lstatSync(path.join(root, f)).isSymbolicLink())).toEqual([]);
   });
 
@@ -217,10 +217,18 @@ describe("the skills", () => {
 
   it("the setup skill asks first and shows the one pinned line", () => {
     const text = readText("plugin/skills/setup/SKILL.md");
+    const flat = (s: string) => s.replace(/\s+/g, " ");
+    // The first lines name the one place it works, before anything else.
+    const opening = flat(text.split("# Setting up sidewalk")[1] ?? "").slice(0, 200);
+    expect(opening).toContain("This skill is for Claude Code on the person's own computer.");
+    expect(opening).toContain("say that sidewalk needs Claude Code on this computer, and stop.");
     expect(text).toContain(`claude mcp add --scope user sidewalk -- npx -y sidewalk-mcp@${mcpPkg.version}`);
     expect(text).toContain("Run it only after a yes.");
     expect(text).toContain("Shall I run it, or will you?");
+    // It looks for the tools before it adds anything, and stops when they are there.
     expect(text).toContain("walk_open");
+    expect(flat(text)).toContain("If the tools are there, there is nothing to set up.");
+    expect(flat(text)).toContain("Do not call a tool you cannot see to find out.");
     expect(text).toContain("chromewebstore.google.com");
     expect(text).toContain("addons.mozilla.org");
   });
@@ -280,5 +288,14 @@ describe("every npx line in both editions and in the instructions", () => {
     // The setup skill, both READMEs (three lines), instructions.ts. The full
     // manifest's args are held by their own test above.
     expect(n).toBeGreaterThanOrEqual(5);
+  });
+
+  it("spells no other version after a package name, in a line or in prose", () => {
+    // version.mjs rewrites the files in its own table; a spelling in a file
+    // outside it would survive a release unchanged. Same regex as its PIN.
+    const PIN = /sidewalk-(mcp|walkd)(@|`? )(\d+\.\d+\.\d+)/g;
+    for (const f of [...textFiles("plugin"), ...textFiles("plugin-full")]) {
+      for (const m of readText(f).matchAll(PIN)) expect(m[3], `${f}: ${m[0]}`).toBe(mcpPkg.version);
+    }
   });
 });
