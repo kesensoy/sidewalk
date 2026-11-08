@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.x.y — 2026-11-07 — a plugin edition that asks first
+## 1.2.2 — 2026-11-07 — a plugin edition that asks first
 
 - **A directory edition of the plugin, with no server in it.** Anthropic's
   directory takes a local MCP server only from a verified organisation, so

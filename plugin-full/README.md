@@ -14,7 +14,7 @@ claude plugin install sidewalk@sidewalk
 
 This plugin adds two things to Claude Code:
 
-- The `sidewalk` MCP server, started as `npx -y sidewalk-mcp@1.2.1`, the
+- The `sidewalk` MCP server, started as `npx -y sidewalk-mcp@1.2.2`, the
   published package pinned to this release in the manifest. It talks only to
   the sidewalk daemon on your own machine, at `127.0.0.1:8760`, and reads the
   daemon's token from the daemon's own data folder under your user directory.
@@ -23,7 +23,7 @@ This plugin adds two things to Claude Code:
   short while and registers a small native messaging host, which is how the
   panel asks walkd for the token by itself. Open the side panel and press
   Connect; if that is not possible on your browser, paste the token into the
-  panel's gear, and `npx -y sidewalk-walkd@1.2.1 token --copy` puts it back on the
+  panel's gear, and `npx -y sidewalk-walkd@1.2.2 token --copy` puts it back on the
   clipboard if it has gone.
 - The `walk-author` skill, `/sidewalk:walk-author`: how to write a walk a
   person can follow, and how to wait for and read their verdicts.

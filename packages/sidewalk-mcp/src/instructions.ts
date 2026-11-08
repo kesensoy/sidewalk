@@ -26,7 +26,7 @@ FIRST — the five lines the loop cannot run without. Some clients cut long inst
 - An undo verdict means unwind what you built on the answer it retracts, and expect a fresh one on the same item.
 
 IS ANYBODY WATCHING
-viewers is how many panels hold walkd's stream. At 0 nobody is watching: tell the person to open the sidewalk side panel and press Connect. If Connect does not work, the panel's gear shows the command to run and the field to paste into. Never ask the person for that value and never print it. The command is npx -y sidewalk-walkd@1.2.1 token --copy; it puts the token on their clipboard for a short while.
+viewers is how many panels hold walkd's stream. At 0 nobody is watching: tell the person to open the sidewalk side panel and press Connect. If Connect does not work, the panel's gear shows the command to run and the field to paste into. Never ask the person for that value and never print it. The command is npx -y sidewalk-walkd@1.2.2 token --copy; it puts the token on their clipboard for a short while.
 walk_open returns it, and so does a walk_wait that comes back empty. started: true on walk_open means this session started walkd itself, so the person has seen nothing about it at all.
 
 THE LOOP

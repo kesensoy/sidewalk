@@ -11,12 +11,12 @@ This plugin runs nothing. It adds two skills to Claude Code:
   you, and adds it with
 
   ```
-  claude mcp add --scope user sidewalk -- npx -y sidewalk-mcp@1.2.1
+  claude mcp add --scope user sidewalk -- npx -y sidewalk-mcp@1.2.2
   ```
 
   Claude runs that only after you say yes, or you run it yourself. It adds one
   user-scope entry to Claude Code's MCP servers. The next session fetches
-  `sidewalk-mcp` 1.2.1 from npm and runs it on your machine; the server talks
+  `sidewalk-mcp` 1.2.2 from npm and runs it on your machine; the server talks
   only to walkd, a small daemon it starts on `127.0.0.1:8760`, which keeps
   walks under your user folder. `claude mcp remove sidewalk --scope user`
   takes it out again. Node 22 or newer.

@@ -1,6 +1,6 @@
 {
   "name": "sidewalk",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Walk what your agent built, in a side panel. Two skills: one sets up the sidewalk server and panel with you, one writes the walk.",
   "icon": "./.claude-plugin/icon.png",
   "author": { "name": "Kevin Esensoy", "url": "https://github.com/kesensoy" },
