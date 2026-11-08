@@ -59,22 +59,22 @@ node packages/walkd/bin/walkd.js token --copy   # only if Connect cannot: paste 
 
 ### As a Claude Code plugin
 
-From Anthropic's directory (`/plugin directory`, or Customize › Plugins on
-claude.ai): two skills and no server. Ask Claude to set up sidewalk; it shows
-you the `claude mcp add` line above, pinned to this release, and runs it when
-you say yes, or you run it. Then install the panel and press Connect.
-
-From the repository's own marketplace, with the server in it:
+From the repository's own marketplace, server included:
 
 ```bash
 claude plugin marketplace add kesensoy/sidewalk
 claude plugin install sidewalk@sidewalk
 ```
 
-There is no `walkd serve` on either path: the MCP server starts one the first
+There is no `walkd serve` on this path: the MCP server starts one the first
 time it connects. Open the side panel and press Connect; the browser asks once
 whether the panel may talk to walkd. If that is not possible on your browser,
 the gear shows the command and the field.
+
+`plugin/` holds the same plugin without the server: the `walk-author` skill
+and a `setup` skill. Ask Claude to set up sidewalk and it shows you the
+`claude mcp add` line above, pinned to a release, and runs it when you say
+yes, or you run it. The marketplace serves `plugin-full/`.
 
 ## How it works
 

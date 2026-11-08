@@ -9,14 +9,17 @@
   what it asks, and the one `claude mcp add` line, pinned to this release; it
   runs it after a yes, or hands it over. In a Claude app without Claude Code
   it says so and stops. The full plugin, server included, stays on the
-  repository's own marketplace.
+  repository's own marketplace, now from `plugin-full/`; the marketplace entry
+  keeps its name.
 - **The skill points at the gear for the paste.** The panel's gear already
   shows the command and the field, so the walk-author skill sends the person
   there and the server's instructions keep the command. The two card-secret
-  bullets live in the server's instructions only; the skill says which fields
-  it leaves out.
-- **Every `npx` line in the plugin names this release**, `sidewalk-walkd`
-  included, and `version.mjs` rewrites them.
+  bullets and the sentence on a refused `supersedes` live in the server's
+  instructions only; the skill says that the instructions carry the fields it
+  leaves out.
+- **Every `npx` line in both plugin folders and in the server's instructions
+  names this release**, `sidewalk-walkd` included, and `version.mjs` rewrites
+  them.
 
 Installed `sidewalk@sidewalk` already? Nothing to do: the marketplace plugin
 keeps its server at the next update. The directory edition is for people who
