@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.x.y — 2026-11-07 — a plugin edition that asks first
+
+- **A directory edition of the plugin, with no server in it.** Anthropic's
+  directory takes a local MCP server only from a verified organisation, so
+  the plugin submitted there carries two skills and nothing that runs. The
+  new `setup` skill says how Claude sees that the walk tools are missing,
+  what it asks, and the one `claude mcp add` line, pinned to this release; it
+  runs it after a yes, or hands it over. In a Claude app without Claude Code
+  it says so and stops. The full plugin, server included, stays on the
+  repository's own marketplace.
+- **The skill points at the gear for the paste.** The panel's gear already
+  shows the command and the field, so the walk-author skill sends the person
+  there and the server's instructions keep the command. The two card-secret
+  bullets live in the server's instructions only; the skill says which fields
+  it leaves out.
+- **Every `npx` line in the plugin names this release**, `sidewalk-walkd`
+  included, and `version.mjs` rewrites them.
+
+Installed `sidewalk@sidewalk` already? Nothing to do: the marketplace plugin
+keeps its server at the next update. The directory edition is for people who
+find sidewalk there first.
+
 ## 1.2.1 — 2026-10-28 — a note never asks, and an empty wait says what is left
 
 - **An empty `walk_wait` carries `open`.** The ids of the cards still waiting

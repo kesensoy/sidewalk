@@ -393,12 +393,18 @@ tools over stdio. Node 22 or newer. A session that was already open needs
 `sidewalk-mcp` globally with npm, adds the MCP server when `claude` is on PATH,
 and prints what is left. The script is `site/install`; it never uses sudo.
 
-**Or as a Claude Code plugin.** `claude plugin marketplace add kesensoy/sidewalk`
-then `claude plugin install sidewalk@sidewalk` installs the same server —
-`plugin/.claude-plugin/plugin.json` runs `npx -y sidewalk-mcp@<this release>`,
-with the pin held by `scripts/version.mjs` — and the walk-author skill with it,
-as `/sidewalk:walk-author`. The repository is the marketplace; `plugin/` is the
-plugin, so an install gets those few files and nothing else of this tree.
+**Or as a Claude Code plugin.** Two editions, one folder each. The one in
+Anthropic's directory carries the `setup` and `walk-author` skills and no
+server: the directory accepts a local MCP server only from a verified
+organisation. `setup` has Claude check its tools for `walk_open`, ask, and
+run the `claude mcp add` line above pinned to the release, or hand it over;
+the entry it writes is the user-scope one in `~/.claude.json`, and
+`claude mcp remove sidewalk --scope user` removes it. The one on the
+repository's own marketplace — `claude plugin marketplace add
+kesensoy/sidewalk`, then `claude plugin install sidewalk@sidewalk` — runs
+`npx -y sidewalk-mcp@<this release>` from its manifest, pin held by
+`scripts/version.mjs`, with the same walk-author skill. The repository is the
+marketplace; an install gets the plugin folder and nothing else of this tree.
 
 From a checkout, point the agent at the built entry instead. With Claude
 Code the one-liner is `claude mcp add --scope user sidewalk -- node <absolute
