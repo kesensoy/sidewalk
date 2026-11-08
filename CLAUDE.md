@@ -14,7 +14,7 @@ Start with `MANUAL.md` — it is the operator manual and is kept current.
 | Agent face: the six MCP tools | `packages/sidewalk-mcp/src/server.ts` |
 | Extension: worker / content / page-world / panel | `packages/extension/src/{sw,content,main,panel}.ts` |
 | The marketing demo: Lamppost, a walk of every feature, and the launcher that plays the agent | `demo/README.md` |
-| The Claude Code plugin and the marketplace that lists it | `plugin/` and `.claude-plugin/marketplace.json` |
+| The Claude Code plugin: the directory edition (skills only) and the marketplace edition (with the server), and the marketplace that lists the second | `plugin/`, `plugin-full/` and `.claude-plugin/marketplace.json` |
 | The one-page site and `sidewalk.sh/install` | `site/README.md` |
 
 ## What this is
@@ -73,8 +73,11 @@ product that used it.
   `render.ts` without a note.
 - **One version number.** The daemon and the MCP server read theirs from
   their own `package.json`; `npm test` fails if the three packages, their
-  internal pins, the extension's manifest and the plugin manifest's
-  `sidewalk-mcp@X.Y.Z` pin disagree — five files, eight places. A release is
+  internal pins, the extension's manifest, the two plugin manifests
+  (`plugin/` is the directory's skills-only edition, `plugin-full/` the
+  marketplace's, with the server) and every `sidewalk-mcp@X.Y.Z` /
+  `sidewalk-walkd@X.Y.Z` pin in the plugin folders and `instructions.ts`
+  disagree — the places `scripts/version.mjs` lists (16 today). A release is
   `node scripts/version.mjs set X.Y.Z`, then
   `npx -y npm@11 install --package-lock-only`. Publish order is
   `sidewalk-walkd` → `sidewalk-mcp`, and it is the owner's call.
