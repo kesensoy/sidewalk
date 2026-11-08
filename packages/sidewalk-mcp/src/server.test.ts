@@ -142,9 +142,11 @@ describe("the viewer count the agent is told", () => {
   it("says in the instructions what an agent is to do about a 0, and never asks for the token", () => {
     const guide = mcp.getInstructions() ?? "";
     expect(guide).toContain("viewers is how many panels hold walkd's stream");
-    expect(guide).toContain("tell the person to open the sidewalk side panel");
-    expect(guide).toContain("npx -y sidewalk-walkd token --copy");
-    expect(guide).toContain("Never ask for the token and never print one");
+    expect(guide).toContain("tell the person to open the sidewalk side panel and press Connect");
+    // Pinned to this release, so the command matches the server the agent runs.
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(guide).toContain(`npx -y sidewalk-walkd@${version} token --copy`);
+    expect(guide).toContain("Never ask the person for that value and never print it");
   });
 });
 
