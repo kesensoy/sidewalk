@@ -1,14 +1,12 @@
 ---
 name: setup
-description: Use when someone asks to set up or install sidewalk, or when a walk is wanted and this session has no walk_open, walk_add_items, walk_wait, walk_read or walk_close tool — how to tell, what to ask the person, and the one command that adds the sidewalk server to Claude Code.
+description: Use when someone asks to set up or install sidewalk, or when a walk is wanted and this session has no walk_open, walk_add_items, walk_wait, walk_read or walk_close tool — how to tell, what to ask the person, and the one command that adds the sidewalk server to Claude Code, run only after they say yes.
 ---
 
 # Setting up sidewalk
 
-## Only in Claude Code
-
-The command below is Claude Code's. In another Claude app, say that sidewalk
-needs Claude Code on this computer, and stop.
+This skill is for Claude Code on the person's own computer. In another Claude
+app, say that sidewalk needs Claude Code on this computer, and stop.
 
 sidewalk is two things this plugin does not carry: a local MCP server,
 `sidewalk-mcp`, which gives you the walk tools and starts the walk daemon,
@@ -32,7 +30,7 @@ Needs Node 22 or newer on this computer. Say what you would run and what it
 does, then wait:
 
 > I would add the sidewalk server to Claude Code with
-> `claude mcp add --scope user sidewalk -- npx -y sidewalk-mcp@1.2.1`
+> `claude mcp add --scope user sidewalk -- npx -y sidewalk-mcp@1.2.1`.
 > It adds one entry to your Claude Code servers, for your user. The next
 > session fetches sidewalk-mcp 1.2.1 from npm and runs it here; it talks only
 > to walkd, a small daemon it starts on 127.0.0.1:8760, which keeps walks

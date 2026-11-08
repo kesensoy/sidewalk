@@ -28,13 +28,8 @@ The side panel is a browser extension, installed separately from the
 or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sidewalk/).
 Open it and press Connect.
 
-The same plugin with the server already in it is on the repository's own
-marketplace:
-
-```
-claude plugin marketplace add kesensoy/sidewalk
-claude plugin install sidewalk@sidewalk
-```
+If you installed sidewalk from the repository's own marketplace, you already
+have everything; this plugin is not needed as well.
 
 No account, no cloud. Everything runs on your machine. The daemon and the
 server are open source at
