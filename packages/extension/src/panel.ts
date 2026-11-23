@@ -2,7 +2,8 @@ import type { ConnectAnswer, GoResult, SwState, SwToPanel, PanelToSw, TokenAnswe
 import { NO_ACCESS_SAID, badSelectorLine } from "./expect.js";
 import { COPIED_LABEL, COPIED_NOTE, COPY_LABEL, SECRET_DOTS, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, applyChoices, drainPercent, needsText, needsTokenLine, receiptSay, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, type Choices, type Connecting, type Mending } from "./render.js";
 import { type Area, type Stopped, ASK_TIMEOUT_MS, NATIVE_PERMISSION, armConnect, askHost, askStop, canAskHere, freshRuntime, takeArmed } from "./native.js";
-import { olderHalf, patchOnly } from "./version.js";
+import { noticeHalf } from "./version.js";
+import { StoreCheck, updateStatus } from "./store.js";
 import { setMarkup } from "./markup.js";
 import { DEFAULT_SCALE, DEFAULT_SHOTS, SCALES, UI_KEY, applyScale, nextScale, shotsOf, type Shots, type Ui } from "./settings.js";
 import { DEFAULT_PORT, TOKEN_KEY, parseToken } from "./port.js";
@@ -443,6 +444,12 @@ function updateCheck(): (() => Promise<unknown>) | null {
 const canUpdatePanel = (): boolean => updateCheck() !== null;
 
 /**
+ * The store, asked before *Update the panel* is offered (`store.ts`): once per
+ * daemon version for the life of this pane, and a fresh answer repaints.
+ */
+const storeCheck = new StoreCheck(() => paint());
+
+/**
  * Where the press's one piece of state lives across the reload below:
  * `storage.session` where there is one, so it cannot outlive the browser, and
  * `storage.local` otherwise. The flag carries its own age either way.
@@ -634,18 +641,18 @@ function paintRestart(r: Stopped) {
  * No permission to ask for, so no promise is handed in: there is nothing here
  * that has to happen inside the gesture.
  */
-async function pressUpdate() {
+async function pressUpdate(daemon: string | undefined) {
+  // The check the notice made before offering the button already said the new
+  // build is downloaded and waiting, and asking again seconds later is how a
+  // check gets throttled: so the press goes straight to the restart.
+  if (daemon !== undefined && storeCheck.known(daemon) === "available") { chrome.runtime.reload(); return; }
   mending = "asking";
   paint();
   const ask = updateCheck();
   if (!ask) { mending = "failed"; byHand = true; paint(); return; }
   let status: unknown;
   try {
-    const r = await ask.call(chrome.runtime);
-    // The promise form resolves `{status, version}` and the callback form passed
-    // the status on its own. Both are read, because a browser is free to be
-    // either and the one word is all this needs.
-    status = typeof r === "string" ? r : (r as { status?: unknown } | null)?.status;
+    status = updateStatus(await ask.call(chrome.runtime));
   } catch (e) {
     console.warn("sidewalk: Chrome would not check for an update", e);
   }
@@ -741,7 +748,8 @@ function paint() {
   const mine = chrome.runtime.getManifest().version;
   // Which half is behind, and only while a daemon is answering: a gap is not a
   // disagreement, and the remedy for one is to wait.
-  const old = state.connected ? olderHalf(state.daemonVersion, mine) : null;
+  // A patch apart is no notice at all (`version.ts` `patchOnly`).
+  const old = state.connected ? noticeHalf(state.daemonVersion, mine) : null;
   // Whatever the version notice's button was saying, and whether its by-hand
   // path had been asked for, is about a notice that is no longer there.
   if (!old) { mending = undefined; byHand = false; }
@@ -759,12 +767,19 @@ function paint() {
   // `walkd token --rotate` is enough — is the same lie as the "Saved" the gear's
   // check went out to end.
   if (state.needsToken) hideReceipt();
+  // When the panel is the one behind, the store is asked before the button is
+  // offered, and only while the notice would actually be on screen.
+  const canUpdate = canUpdatePanel();
+  const ask = updateCheck();
+  const store = !state.needsToken && old === "panel" && ask
+    ? storeCheck.for(state.daemonVersion!, () => ask.call(chrome.runtime))
+    : undefined;
   // The token notice outranks the version one: until the daemon lets the pane
   // in, nothing it might say about versions can be acted on.
   setMarkup(document.getElementById("notice")!, state.needsToken
     ? renderTokenNotice(port, connecting)
     : old
-      ? renderVersionNotice(mine, state.daemonVersion!, port, { old, soft: patchOnly(state.daemonVersion, mine), canUpdate: canUpdatePanel(), mending, byHand })
+      ? renderVersionNotice(mine, state.daemonVersion!, port, { old, canUpdate, store, mending, byHand })
       : "");
   applyChoices(document, choices);
   syncVerdictButtons(document, drafts, choices);
@@ -885,7 +900,7 @@ document.addEventListener("click", async e => {
     return;
   }
   // *Update the panel*: no permission, so nothing has to happen inside the gesture.
-  if (b.dataset.update !== undefined) { void pressUpdate(); return; }
+  if (b.dataset.update !== undefined) { void pressUpdate(state.daemonVersion ?? undefined); return; }
   // *Do it by hand instead*: the way through that needs no button, revealed by
   // the person asking for it rather than shown to everybody.
   if (b.dataset.byHand !== undefined) { byHand = true; paint(); return; }

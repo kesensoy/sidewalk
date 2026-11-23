@@ -90,6 +90,7 @@ describe("setMarkup on the pane's own markup", () => {
       renderVersionNotice("0.3.0", "0.2.0", 8760, { old: "walkd", byHand: true, mending: "failed" }),
       renderVersionNotice("0.2.0", "0.3.0", 8760, { old: "panel", canUpdate: true, mending: "none" }),
       renderVersionNotice("0.2.0", "0.3.0", 8760, { old: "panel", canUpdate: false }),
+      renderVersionNotice("0.2.0", "0.3.0", 8760, { old: "panel", canUpdate: true, store: "none", byHand: true }),
     ];
     for (const html of [renderEmpty(), renderFirstRun(8760), renderTokenNotice(8760), ...versions]) {
       expect(viaMarkup(html).innerHTML).toBe(viaInnerHtml(html).innerHTML);

@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BY_HAND_LINK, BY_HAND_PANEL, BY_HAND_PLUGIN, BY_HAND_WALKD, PLUGIN_COMMAND, CONNECT_ASKING, CONNECT_FAILED, CONNECT_LABEL, CONNECT_REFUSED, CONNECT_STALE, INSTALL_COMMAND, RECEIPT_HOST, RECEIPT_PASTE, RECEIPT_WORD, RESTART_FAILED, RESTART_LABEL, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, NOTHING_LEFT, NOTHING_OPEN, SECRET_DOTS, STOP_COMMAND, TOKEN_COMMAND, UPDATE_ASKING, UPDATE_BY_BROWSER, UPDATE_FAILED, UPDATE_LABEL, UPDATE_NONE, UPDATE_THROTTLED, VERSION_MAY_NOT, WALK_CLOSED, applyChoices, connectSay, receiptSay, groupItems, itemState, needsText, needsTokenLine, questionSections, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, type Mending } from "./render.js";
+import { BY_HAND_LINK, BY_HAND_PANEL, BY_HAND_PLUGIN, BY_HAND_WALKD, PLUGIN_COMMAND, CONNECT_ASKING, CONNECT_FAILED, CONNECT_LABEL, CONNECT_REFUSED, CONNECT_STALE, INSTALL_COMMAND, RECEIPT_HOST, RECEIPT_PASTE, RECEIPT_WORD, RESTART_FAILED, RESTART_LABEL, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, NOTHING_LEFT, NOTHING_OPEN, SECRET_DOTS, STOP_COMMAND, TOKEN_COMMAND, UPDATE_ASKING, UPDATE_BY_BROWSER, UPDATE_FAILED, UPDATE_LABEL, UPDATE_NONE, UPDATE_THROTTLED, VERSION_MAY_NOT, STORE_NONE, WALK_CLOSED, applyChoices, connectSay, receiptSay, groupItems, itemState, needsText, needsTokenLine, questionSections, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, type Mending } from "./render.js";
+import { noticeHalf } from "./version.js";
+import type { StoreAnswer } from "./store.js";
 import type { Item, Verdict } from "sidewalk-walkd/schema";
 
 const look = (id: string, seq: number, group?: string): Item => ({ id, seq, group, kind: "look", owner: "g", title: `T${id}`, url: "http://x/", do: "do", see: "see", pass: "pass", expect: [], addedAt: "2026-09-16T00:00:00Z" });
@@ -1135,17 +1137,53 @@ describe("first run and version notice", () => {
   });
 
   /**
-   * A patch apart is still drift worth knowing about, and nothing in the
-   * contract has ever moved on one — so the notice stands and the worry goes.
-   * Not a compatibility table: one clause, from one boolean.
+   * When the panel is the older half on Chrome, the store has been asked before
+   * the button is offered (`store.ts`). The whole table: what the store said,
+   * by which half is behind, by whether only the patch differs — a patch apart
+   * is no notice at all, so the renderer is never reached for one.
    */
-  it("drops the line about not understanding each other when only the patch differs", () => {
-    const soft = renderVersionNotice("1.1.2", "1.1.1", 8760, { old: "walkd", soft: true });
-    expect(soft).toContain("walkd on port 8760 is 1.1.1 and this panel is 1.1.2. walkd is the older half.");
-    expect(soft).not.toContain(VERSION_MAY_NOT);
-    // Everything else about the slab is the same, the button included.
-    expect(soft).toContain('data-restart="1"');
-    expect(renderVersionNotice("1.1.2", "1.1.1", 8760, { old: "walkd" })).toContain(VERSION_MAY_NOT);
+  it("offers Update the panel only when the store has, or might have, something newer", () => {
+    const notice = (daemon: string, mine: string, store?: StoreAnswer, canUpdate = true) => {
+      const old = noticeHalf(daemon, mine);
+      return old ? renderVersionNotice(mine, daemon, 8760, { old, canUpdate, store }) : "";
+    };
+    const stores: (StoreAnswer | undefined)[] = [undefined, "checking", "available", "none", "unknown"];
+
+    for (const store of stores) {
+      // A patch apart, either way round, whatever the store would say: empty.
+      expect(notice("1.1.2", "1.1.1", store)).toBe("");
+      expect(notice("1.1.1", "1.1.2", store)).toBe("");
+      // walkd behind: the store is not the remedy and is never read.
+      const walkd = notice("1.0.0", "1.1.0", store);
+      expect(walkd).toContain('data-restart="1"');
+      expect(walkd).not.toContain(STORE_NONE);
+      expect(walkd).toContain('data-by-hand="1"');
+      // Firefox, panel behind: today's sentence, whatever the store.
+      const firefox = notice("1.2.0", "1.1.0", store, false);
+      expect(firefox).toContain(UPDATE_BY_BROWSER);
+      expect(firefox).not.toContain("data-update");
+      expect(firefox).not.toContain(STORE_NONE);
+    }
+
+    const panel = (store?: StoreAnswer) => notice("1.2.0", "1.1.0", store);
+    for (const store of [undefined, "available", "unknown"] as const) {
+      expect(panel(store)).toContain(`>${UPDATE_LABEL}<`);
+      expect(panel(store)).not.toContain(STORE_NONE);
+    }
+    // Nothing newer: no button, the line instead.
+    expect(panel("none")).not.toContain("data-update");
+    expect(panel("none")).toContain(STORE_NONE);
+    // Still asking: neither, for the second the answer takes.
+    expect(panel("checking")).not.toContain("data-update");
+    expect(panel("checking")).not.toContain(STORE_NONE);
+    for (const store of stores) {
+      expect(panel(store)).toContain("The panel is the older half. They may not understand each other.");
+      expect(panel(store)).not.toContain(UPDATE_BY_BROWSER);
+      // The by-hand way is in every variant, and opens to the same words.
+      expect(panel(store)).toContain('data-by-hand="1"');
+      expect(renderVersionNotice("1.1.0", "1.2.0", 8760, { old: "panel", canUpdate: true, store, byHand: true })).toContain(BY_HAND_PANEL);
+    }
+    expect(STORE_NONE).toBe("The store has no newer panel yet. This notice clears when it does.");
   });
 
   /**

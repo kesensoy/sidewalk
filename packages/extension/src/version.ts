@@ -44,15 +44,25 @@ export function olderHalf(daemon: string | null | undefined, mine: string): OldH
 /**
  * Do they differ only in the patch number?
  *
- * Nothing in the contract has ever moved on a patch — the one difference that
- * bit locally was a minor bump (the `sequence` kind, 0.2.0) — so the notice is
- * still shown, because drift is worth knowing about, and it is said without the
- * line about not understanding each other. This is not a compatibility table
- * and must not become one: it is the difference between a warning and a worry.
+ * A patch apart is silent: the notice area stays empty, exactly as when the two
+ * match. Nothing in the contract has ever moved on a patch — the one difference
+ * that bit locally was a minor bump (the `sequence` kind, 0.2.0) — so a notice
+ * here would ask a person to act on drift that cannot break anything, and the
+ * stores and the plugin catch the two halves up on their own a day or two
+ * later. This is not a compatibility table and must not become one: it is the
+ * difference between something worth saying and nothing at all.
  */
 export function patchOnly(daemon: string | null | undefined, mine: string): boolean {
   const a = parseVersion(daemon);
   const b = parseVersion(mine);
   if (!a || !b) return false;
   return a[0] === b[0] && a[1] === b[1] && a[2] !== b[2];
+}
+
+/**
+ * The half the notice is about, or `null` for no notice at all: a match, an
+ * unknown on either side, and a patch apart all leave the notice area empty.
+ */
+export function noticeHalf(daemon: string | null | undefined, mine: string): OldHalf | null {
+  return patchOnly(daemon, mine) ? null : olderHalf(daemon, mine);
 }

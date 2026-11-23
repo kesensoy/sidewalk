@@ -1,6 +1,7 @@
 import type { Item, Verdict } from "sidewalk-walkd/schema";
 import type { TokenCheck, WalkView } from "./protocol.js";
 import type { OldHalf } from "./version.js";
+import type { StoreAnswer } from "./store.js";
 import { replies, type Replies } from "./replies.js";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -331,15 +332,15 @@ export function renderFirstRun(port: number): string {
  */
 export const STOP_COMMAND = "npx -y sidewalk-walkd stop";
 /**
- * The clause the patch-only case drops. Nothing in the contract has ever moved
- * on a patch, so the drift is still said and the worry is not.
+ * The notice is never drawn for a patch apart (`version.ts` `patchOnly`): the
+ * area stays empty, so every notice that is drawn carries the worry.
  */
 export const VERSION_MAY_NOT = "They may not understand each other.";
-export const versionNotice = (mine: string, theirs: string, port: number, old: OldHalf, soft = false) =>
+export const versionNotice = (mine: string, theirs: string, port: number, old: OldHalf) =>
   (old === "walkd"
     ? `walkd on port ${port} is ${theirs} and this panel is ${mine}. walkd is the older half.`
     : `This panel is ${mine} and walkd on port ${port} is ${theirs}. The panel is the older half.`) +
-  (soft ? "" : ` ${VERSION_MAY_NOT}`);
+  ` ${VERSION_MAY_NOT}`;
 
 /** The one thing to press, per direction. */
 export const RESTART_LABEL = "Restart walkd";
@@ -350,6 +351,12 @@ export const UPDATE_LABEL = "Update the panel";
  * whole answer.
  */
 export const UPDATE_BY_BROWSER = "Check for updates on your add-ons page.";
+/**
+ * The store was asked before the button was offered (`store.ts`) and has
+ * nothing newer, so there is nothing to press: Chrome puts the new panel on by
+ * itself once the store has it, and the two halves then match.
+ */
+export const STORE_NONE = "The store has no newer panel yet. This notice clears when it does.";
 /** The muted text button. The same rank and the same treatment as *Paste the token instead*. */
 export const BY_HAND_LINK = "Do it by hand instead";
 /**
@@ -374,6 +381,10 @@ export const BY_HAND_PLUGIN = "If it comes back as the old one, update the plugi
 export type Mending = "asking" | "refused" | "failed" | "none" | "throttled";
 export const RESTART_FAILED = "walkd did not stop.";
 export const UPDATE_ASKING = "Asking Chrome…";
+/**
+ * Still reachable after the store was asked first: a check Chrome rate-limited
+ * leaves the button up, and the press can then hear `no_update`.
+ */
 export const UPDATE_NONE = "No newer panel in the store yet.";
 export const UPDATE_THROTTLED = "Chrome checked too recently. Try again in a few minutes.";
 export const UPDATE_FAILED = "Chrome would not check for an update.";
@@ -398,10 +409,14 @@ export function mendSay(old: OldHalf, state: Mending | undefined): { text: strin
 export type VersionNotice = {
   /** Which half is behind. */
   old: OldHalf;
-  /** The patch number is the only difference. */
-  soft?: boolean;
   /** Is there a `runtime.requestUpdateCheck` to press? Chrome yes, Firefox no. */
   canUpdate?: boolean;
+  /**
+   * What the store said when the panel asked before offering its button
+   * (`store.ts`). Only read when the panel is the older half on a browser that
+   * can update; absent is the same as `unknown`, which offers the button.
+   */
+  store?: StoreAnswer;
   mending?: Mending;
   /** The person asked for the by-hand path, so it is on screen instead of the link. */
   byHand?: boolean;
@@ -411,15 +426,22 @@ export function renderVersionNotice(mine: string, theirs: string, port: number, 
   // No button on the one browser that has nothing to offer: Firefox cannot ask
   // itself to update and cannot open its own add-ons page, so the sentence says
   // where to go and there is nothing left to hide behind a link.
-  const press = o.old === "walkd" ? "restart" : o.canUpdate ? "update" : null;
-  const words = versionNotice(mine, theirs, port, o.old, o.soft) + (press ? "" : ` ${UPDATE_BY_BROWSER}`);
+  //
+  // On Chrome the store has been asked first: while it is answering nothing is
+  // offered, and when it has nothing newer the button gives way to a line that
+  // says so. The by-hand link stays in both, because it does not depend on the store.
+  const browser = o.old === "panel" && !o.canUpdate;
+  const held = o.old === "panel" && o.canUpdate && (o.store === "checking" || o.store === "none");
+  const press = o.old === "walkd" ? "restart" : o.canUpdate && !held ? "update" : null;
+  const words = versionNotice(mine, theirs, port, o.old) + (browser ? ` ${UPDATE_BY_BROWSER}` : "");
   const say = press ? mendSay(o.old, o.mending) : null;
   const row = press
     ? `<div class="connect"><button data-${press}="1"${o.mending === "asking" ? " disabled" : ""}>${press === "restart" ? RESTART_LABEL : UPDATE_LABEL}</button>` +
       (say ? `<span class="said ${say.cls}" role="status">${esc(say.text)}</span>` : "") +
       `</div>`
     : "";
-  const byHand = !press ? ""
+  const none = held && o.store === "none" ? `<p>${esc(STORE_NONE)}</p>` : "";
+  const byHand = browser ? ""
     : o.byHand
       ? `<p>${esc(o.old === "walkd" ? BY_HAND_WALKD : BY_HAND_PANEL)}</p>` +
         // Only the walkd half has commands to run; the panel's by-hand path is a
@@ -431,7 +453,7 @@ export function renderVersionNotice(mine: string, theirs: string, port: number, 
             commandRow(PLUGIN_COMMAND, `${COPY_LABEL} the plugin update command`)
           : "")
       : `<button class="link" data-by-hand="1">${BY_HAND_LINK}</button>`;
-  return `<section class="note version"><p>${esc(words)}</p>${row}${byHand}</section>`;
+  return `<section class="note version"><p>${esc(words)}</p>${none}${row}${byHand}</section>`;
 }
 
 /**
