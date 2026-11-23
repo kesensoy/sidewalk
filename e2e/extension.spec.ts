@@ -1427,30 +1427,69 @@ test("a daemon older than the pane says so, offers Restart walkd, and hides the 
  * replaced and the store copy of the extension has not caught up, so stopping
  * walkd changes nothing and the panel is what has to be updated.
  *
- * `requestUpdateCheck` is stubbed, and so is `reload`. It has to be: an unpacked
- * build has no store listing to check against, and a real `reload` would take
- * the test's own pane away mid-assertion. What is proved here is the panel's
- * side of it — which answer leads to which words, and that `update_available`
- * is what restarts the extension.
+ * The panel asks the store before it offers *Update the panel*, once per daemon
+ * version, and offers the button only when the store has, or might have,
+ * something newer. `requestUpdateCheck` is stubbed, and so is `reload`. It has
+ * to be: an unpacked build has no store listing to check against, and a real
+ * `reload` would take the test's own pane away mid-assertion. The stubs go in
+ * before the daemon claims its version, because the check is made the moment
+ * the notice becomes due.
  */
+async function stubStore(panel: Page, status: string) {
+  await panel.evaluate(status => {
+    const g = globalThis as { checks?: number; reloaded?: boolean };
+    g.checks = 0;
+    Object.defineProperty(chrome.runtime, "requestUpdateCheck", { value: async () => { g.checks = (g.checks ?? 0) + 1; return { status }; }, configurable: true });
+    Object.defineProperty(chrome.runtime, "reload", { value: () => { g.reloaded = true; }, configurable: true });
+  }, status);
+}
+const storeChecks = (panel: Page) => panel.evaluate(() => (globalThis as { checks?: number }).checks ?? 0);
+
+test("a pane older than the daemon, with nothing newer in the store, says so and offers no button", async () => {
+  const { panel } = await setup("w-version-store-none");
+  const mine = await panel.evaluate(() => chrome.runtime.getManifest().version);
+  // Its own daemon version: the pane is shared across tests, and keeps one
+  // store answer per daemon version for as long as it is open.
+  await stubStore(panel, "no_update");
+
+  await daemonClaiming("97.0.0");
+  await expect(panel.locator(".note.version")).toBeVisible({ timeout: 15_000 });
+  await expect(panel.locator(".note.version")).toContainText(`This panel is ${mine} and walkd on port ${PORT} is 97.0.0. The panel is the older half. They may not understand each other.`);
+  await expect(panel.locator(".note.version")).toContainText("The store has no newer panel yet. This notice clears when it does.");
+  await expect(panel.locator(".note.version button[data-update]")).toHaveCount(0);
+  await expect(panel.locator(".note.version button[data-restart]")).toHaveCount(0);
+  // The by-hand way is still there, and still the page in Chrome's own chrome.
+  await panel.locator(".note.version button[data-by-hand]").click();
+  await expect(panel.locator(".note.version")).toContainText("Open chrome://extensions and press Update.");
+  // One check for this daemon version, however many times the pane has painted since.
+  await panel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await panel.waitForTimeout(1_000);
+  expect(await storeChecks(panel)).toBe(1);
+
+  await daemonClaiming();
+  await expect(panel.locator("#status")).toContainText(`Connected to walkd on ${PORT}`, { timeout: 15_000 });
+  await expect(panel.locator(".note.version")).toHaveCount(0, { timeout: 15_000 });
+});
+
 test("a pane older than the daemon is named as the older half, and its button asks Chrome for an update", async () => {
   const { panel } = await setup("w-version-panel");
   const mine = await panel.evaluate(() => chrome.runtime.getManifest().version);
+  // A check Chrome rate-limited is not "nothing newer": the button is offered.
+  await stubStore(panel, "throttled");
 
   await daemonClaiming("99.0.0");
   await expect(panel.locator(".note.version")).toBeVisible({ timeout: 15_000 });
   await expect(panel.locator(".note.version")).toContainText(`This panel is ${mine} and walkd on port ${PORT} is 99.0.0. The panel is the older half. They may not understand each other.`);
   await expect(panel.locator(".note.version button[data-update]")).toHaveText("Update the panel");
+  await expect(panel.locator(".note.version")).not.toContainText("The store has no newer panel yet.");
   await expect(panel.locator(".note.version button[data-restart]")).toHaveCount(0);
   // The stop command is not the remedy here and is nowhere on the slab, behind
   // the link or in front of it.
   await expect(panel.locator(".note.version")).not.toContainText("sidewalk-walkd stop");
+  expect(await storeChecks(panel)).toBe(1);
 
-  // Nothing newer in the store yet: one line, and the by-hand way stays.
-  await panel.evaluate(() => {
-    Object.defineProperty(chrome.runtime, "requestUpdateCheck", { value: async () => ({ status: "no_update" }), configurable: true });
-    Object.defineProperty(chrome.runtime, "reload", { value: () => { (globalThis as { reloaded?: boolean }).reloaded = true; }, configurable: true });
-  });
+  // Pressed, and the store has nothing newer after all: one line, and the by-hand way stays.
+  await panel.evaluate(() => Object.defineProperty(chrome.runtime, "requestUpdateCheck", { value: async () => ({ status: "no_update" }), configurable: true }));
   await panel.locator(".note.version button[data-update]").click();
   await expect(panel.locator(".note.version .said")).toHaveText("No newer panel in the store yet.");
   await expect(panel.locator(".note.version .said")).toHaveClass(/issue/);
@@ -1468,11 +1507,47 @@ test("a pane older than the daemon is named as the older half, and its button as
   await expect(panel.locator(".note.version")).toContainText("Open chrome://extensions and press Update.");
   await expect(panel.locator(".note.version code")).toHaveCount(0);
 
-  // And the answer that means the new build is downloaded and waiting: the
-  // extension restarts, which is the only thing that puts it on.
-  await panel.evaluate(() => Object.defineProperty(chrome.runtime, "requestUpdateCheck", { value: async () => ({ status: "update_available", version: "99.0.0" }), configurable: true }));
+  // A daemon claiming another version is asked about afresh. The store has the
+  // new build downloaded and waiting, so the button is offered, and its press
+  // restarts the extension, which is the only thing that puts it on — without
+  // asking a second time seconds after the first.
+  await stubStore(panel, "update_available");
+  await daemonClaiming("99.0.1");
+  await expect(panel.locator(".note.version")).toContainText(`walkd on port ${PORT} is 99.0.1.`, { timeout: 15_000 });
+  await expect(panel.locator(".note.version button[data-update]")).toHaveText("Update the panel");
   await panel.locator(".note.version button[data-update]").click();
   await expect.poll(() => panel.evaluate(() => (globalThis as { reloaded?: boolean }).reloaded === true), { timeout: 10_000 }).toBe(true);
+  expect(await storeChecks(panel)).toBe(1);
+
+  await daemonClaiming();
+  await expect(panel.locator("#status")).toContainText(`Connected to walkd on ${PORT}`, { timeout: 15_000 });
+  await expect(panel.locator(".note.version")).toHaveCount(0, { timeout: 15_000 });
+});
+
+/**
+ * A patch apart, in either direction, is no notice at all: nothing in the
+ * contract has ever moved on a patch. And no store check either, because
+ * there is no notice for one to be about.
+ */
+test("a daemon a patch apart from the pane shows no version notice", async () => {
+  const { panel } = await setup("w-version-patch");
+  const mine = await panel.evaluate(() => chrome.runtime.getManifest().version);
+  const [maj, min, pat] = mine.split(".").map(Number);
+  await stubStore(panel, "update_available");
+
+  const apart = [`${maj}.${min}.${pat + 1}`, ...(pat > 0 ? [`${maj}.${min}.${pat - 1}`] : [])];
+  for (const v of apart) {
+    await daemonClaiming(v);
+    await expect(panel.locator("#status")).toContainText(`Connected to walkd on ${PORT}`, { timeout: 15_000 });
+    // Long enough for a notice that was coming to have come: the worker's
+    // state arrives with the connection, and the pane paints on it.
+    await panel.waitForTimeout(1_500);
+    await expect(panel.locator(".note.version")).toHaveCount(0);
+  }
+  expect(await storeChecks(panel)).toBe(0);
+  // A minor apart still says so, so the silence above is the patch and not a pane that is not listening.
+  await daemonClaiming(`${maj}.${min + 1}.0`);
+  await expect(panel.locator(".note.version")).toBeVisible({ timeout: 15_000 });
 
   await daemonClaiming();
   await expect(panel.locator("#status")).toContainText(`Connected to walkd on ${PORT}`, { timeout: 15_000 });
