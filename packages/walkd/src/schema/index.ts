@@ -1,10 +1,42 @@
 import { z } from "zod";
 
+/**
+ * Field help: what each field is for, said where the agent fills it in. These
+ * ride the JSON schema a client loads with the tool, so a rule about one field
+ * lives on that field and not in prose that may be cut (sidewalk 1.3.0).
+ */
+const FIELD = {
+  id: `Your id for the card. Verdicts name it, and so does supersedes.`,
+  owner: `Who wrote the card: your name, or the name of the piece of work.`,
+  title: `The card's heading, in plain words.`,
+  group: `The feature the card belongs to. The pane puts the newest group on top.`,
+  supersedes: `Only on a reply to an ask: the asked item's id. Any reply marks the ask answered, so send it when you have the answer. Naming anything but an open ask is an error.`,
+  url: `The exact page. Go opens this and nothing else, so everything on the card happens here.`,
+  target: `What to outline on the page after Go: {text}, {css} or {walkId}.`,
+  do: `What the person does, on the card's page.`,
+  see: `What they should see when it worked.`,
+  pass: `The one line that makes it a pass.`,
+  seqPass: `Optional. The one line that makes the whole card a pass.`,
+  steps: `2–8 steps in order, all on the url's page. A step on another page is another card.`,
+  expect: `What must be true of the page before the card shows: url (a regex on the address), present (a css selector that exists), text (a css selector whose text equals or contains a string). When one fails the pane files a blocked verdict naming it and keeps the card off the screen. What a text expect read comes back cut at 300 characters.`,
+  secrets: `Up to 4 values the person copies with a button: {label, value}, or {label, file} when you must not hold the value (a bare filename in the daemon's secrets/ folder). Demo keys and test accounts only, never a production credential. Keep the value out of the card's text: the Copy button carries it. Values are never returned to you. The screenshot still shows the page, so say to paste into a password field.`,
+  options: `2–4 choices, the one you recommend first. The pane tags the first.`,
+  sheet: `For a big decision only. Leave it out of a question the person can answer in ten seconds.`,
+  facts: `What you found out before asking. Investigate first. For a big decision only.`,
+  body: `The note. It asks for nothing: the person can only dismiss it.`,
+  brief: `Two or three sentences the person reads first, under the title: what this build is and what to know before starting. The pane puts the newest group on top, so name groups and never write first, last, top or bottom.`,
+  project: `The project's slug: lowercase letters, digits, hyphens.`,
+  walkTitle: `The walk's title, shown at the top of the pane.`,
+  buildRef: `The build this walk is about: a commit, a version or a deploy id.`,
+  walkId: `Optional. Give the id of an open walk to reopen it.`,
+};
+
+
 export const targetSchema = z.union([
   z.object({ css: z.string().min(1) }),
   z.object({ text: z.string().min(1) }),
   z.object({ walkId: z.string().min(1) }),
-]);
+]).describe(FIELD.target);
 export type Target = z.infer<typeof targetSchema>;
 
 export const expectSchema = z.discriminatedUnion("kind", [
@@ -18,11 +50,11 @@ export const expectSchema = z.discriminatedUnion("kind", [
 export type Expect = z.infer<typeof expectSchema>;
 
 const itemBase = {
-  id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/),
-  owner: z.string().min(1),
-  title: z.string().min(1),
-  group: z.string().optional(),
-  supersedes: z.string().optional(),
+  id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/).describe(FIELD.id),
+  owner: z.string().min(1).describe(FIELD.owner),
+  title: z.string().min(1).describe(FIELD.title),
+  group: z.string().optional().describe(FIELD.group),
+  supersedes: z.string().optional().describe(FIELD.supersedes),
 };
 
 /**
@@ -57,7 +89,7 @@ export const secretSchema = z.union([
 ]);
 export type Secret = z.infer<typeof secretSchema>;
 /** Four is the cap: a card with five things to paste is a walk, not a step. */
-const secrets = z.array(secretSchema).max(4).optional();
+const secrets = z.array(secretSchema).max(4).optional().describe(FIELD.secrets);
 /**
  * A secret as it sits on disk or leaves for an agent — the label and the file
  * name may survive, the value never does. `question` items take no secrets at
@@ -71,9 +103,9 @@ export const lookInputSchema = z.object({
   // takes `javascript:`, `data:` and `chrome://` — an item whose url is a
   // script is one the pane would refuse to link and Go could not navigate to,
   // so it is refused here, where the agent gets told why.
-  url: z.url({ protocol: /^https?$/ }), target: targetSchema.optional(),
-  do: z.string().min(1), see: z.string().min(1), pass: z.string().min(1),
-  expect: z.array(expectSchema).default([]), secrets,
+  url: z.url({ protocol: /^https?$/ }).describe(FIELD.url), target: targetSchema.optional(),
+  do: z.string().min(1).describe(FIELD.do), see: z.string().min(1).describe(FIELD.see), pass: z.string().min(1).describe(FIELD.pass),
+  expect: z.array(expectSchema).default([]).describe(FIELD.expect), secrets,
 });
 /**
  * Only the choice is required. The owner, 2026-09-17: "we'd only utilize the
@@ -83,12 +115,12 @@ export const lookInputSchema = z.object({
  */
 export const questionInputSchema = z.object({
   ...itemBase, kind: z.literal("question"),
-  eli5: z.string().min(1).optional(), proposal: z.string().min(1).optional(), why: z.string().min(1).optional(),
-  downsides: z.array(z.string()).max(4).optional(), facts: z.string().min(1).optional(),
-  recommendation: z.string().min(1).optional(), options: z.array(z.string().min(1)).min(2).max(4),
-  costIfWrong: z.string().min(1).optional(),
+  eli5: z.string().min(1).optional().describe(FIELD.sheet), proposal: z.string().min(1).optional().describe(FIELD.sheet),
+  why: z.string().min(1).optional().describe(FIELD.sheet), downsides: z.array(z.string()).max(4).optional().describe(FIELD.sheet),
+  facts: z.string().min(1).optional().describe(FIELD.facts), recommendation: z.string().min(1).optional().describe(FIELD.sheet),
+  options: z.array(z.string().min(1)).min(2).max(4).describe(FIELD.options), costIfWrong: z.string().min(1).optional().describe(FIELD.sheet),
 });
-export const infoInputSchema = z.object({ ...itemBase, kind: z.literal("info"), body: z.string().min(1), secrets });
+export const infoInputSchema = z.object({ ...itemBase, kind: z.literal("info"), body: z.string().min(1).describe(FIELD.body), secrets });
 /**
  * One page, several things to do on it in order. The owner, 2026-09-17, looking at
  * four look cards for one path: "press go does it work? Try this now what does
@@ -98,14 +130,14 @@ export const infoInputSchema = z.object({ ...itemBase, kind: z.literal("info"), 
  * one note box, one verdict — which carries the ticks, so an Issue says where
  * it broke without the person typing "step 3".
  */
-export const stepSchema = z.object({ do: z.string().min(1), see: z.string().min(1) });
+export const stepSchema = z.object({ do: z.string().min(1).describe(FIELD.do), see: z.string().min(1).describe(FIELD.see) });
 export type Step = z.infer<typeof stepSchema>;
 export const sequenceInputSchema = z.object({
   ...itemBase, kind: z.literal("sequence"),
-  url: z.url({ protocol: /^https?$/ }), target: targetSchema.optional(),
-  steps: z.array(stepSchema).min(2).max(8),
-  pass: z.string().min(1).optional(),
-  expect: z.array(expectSchema).default([]), secrets,
+  url: z.url({ protocol: /^https?$/ }).describe(FIELD.url), target: targetSchema.optional(),
+  steps: z.array(stepSchema).min(2).max(8).describe(FIELD.steps),
+  pass: z.string().min(1).optional().describe(FIELD.seqPass),
+  expect: z.array(expectSchema).default([]).describe(FIELD.expect), secrets,
 });
 
 export const itemInputSchema = z.discriminatedUnion("kind", [lookInputSchema, sequenceInputSchema, questionInputSchema, infoInputSchema]);
@@ -212,8 +244,8 @@ export function originAndPath(raw: string): string {
 }
 
 export const walkInputSchema = z.object({
-  project: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), title: z.string().min(1),
-  buildRef: z.string().min(1), id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
+  project: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe(FIELD.project), title: z.string().min(1).describe(FIELD.walkTitle),
+  buildRef: z.string().min(1).describe(FIELD.buildRef), id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).optional().describe(FIELD.walkId),
   /**
    * Two or three sentences the person reads first, under the walk's title:
    * what this build is, where to start, anything to know before the first
@@ -221,7 +253,7 @@ export const walkInputSchema = z.object({
    * "read this first" info card sinks as lanes land (the owner, 2026-09-20,
    * watching one do exactly that). Reopening with a new brief replaces it.
    */
-  brief: z.string().min(1).max(1000).optional(),
+  brief: z.string().min(1).max(1000).optional().describe(FIELD.brief),
 });
 export type WalkInput = z.infer<typeof walkInputSchema>;
 export type Walk = {

@@ -133,6 +133,15 @@ describe("walks + json schema", () => {
     expect(JSON.stringify(js.item)).toContain('"question"');
     expect(JSON.stringify(js.item)).toContain('"info"');
   });
+  it("carries the field help in the JSON Schema a client loads with the tool", () => {
+    // A rule about one field lives on that field (sidewalk 1.3.0): the help
+    // rides the schema, which arrives whole when the tool is loaded.
+    const item = JSON.stringify(toJsonSchema().item);
+    expect(item).toContain("The exact page. Go opens this and nothing else, so everything on the card happens here.");
+    expect(item).toContain("Up to 4 values the person copies with a button");
+    expect(item).toContain("The note. It asks for nothing: the person can only dismiss it.");
+    expect(JSON.stringify(toJsonSchema().walk)).toContain("never write first, last, top or bottom");
+  });
 });
 
 /**
