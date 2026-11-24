@@ -314,7 +314,7 @@ Both ping every 15 s.
 and reports the number on `/health` as **`viewers`**. Only a panel holds one of
 those, so the count answers the one question an agent cannot otherwise ask: is
 anybody actually looking at the cards it is writing? `walk_open` returns it, and
-so does a `walk_wait` that comes back empty. At 0 the agent's instructions tell
+so does a `walk_wait` that comes back empty. At 0 the result's `next` line tells
 it to say *open the sidewalk side panel* — and, if the panel asks for a token,
 to say where the token is rather than ask for it. `walk_open` also returns
 `started: true` when that MCP process is the one that started the daemon, which
@@ -335,9 +335,12 @@ next call. (The first press asks for the `nativeMessaging` permission, the same
 one Connect asks for, and the browser asks once per profile.)
 
 *This panel is 1.1.1 and walkd on port 8760 is 1.2.0. The panel is the older
-half.* The button is **Update the panel**: Chrome asks the store, and if a newer
-build is waiting the extension restarts onto it. A store that has nothing newer
-yet, or a check Chrome is rate-limiting, is said in one line under the button.
+half.* The pane asks the store before it offers anything. If a newer build is
+waiting, the button is **Update the panel** and a press restarts the extension
+onto it. If the store has nothing newer yet there is no button, and the notice
+says *The store has no newer panel yet. This notice clears when it does.* A
+check Chrome is rate-limiting, or one that fails, leaves the button up, and a
+press then says what Chrome answered in one line beside it.
 Firefox has no such call and an extension cannot open `about:addons`, so there
 the sentence says to check for updates on your add-ons page and there is no
 button.
@@ -366,9 +369,8 @@ rule the daemon follows — a `--data-dir` of its own owns no registration), and
 any failure is one line on stderr and nothing else.
 
 The notice is a warning, not a gate: a stale daemon still serves everything it
-understands, and when the patch number is the only difference the notice is said
-without the line about the two halves maybe not understanding each other —
-nothing in the contract has ever moved on a patch.
+understands. When the patch number is the only difference there is no notice at
+all — nothing in the contract has ever moved on a patch.
 
 The daemon reads its version from its own `package.json`; `npm test` checks
 that the three packages and the manifest agree, and `node scripts/version.mjs
@@ -686,11 +688,23 @@ what they said.
 
 ## 5. Item rules
 
-Every agent that connects gets these rules as the server's **instructions**
-(the MCP initialize handshake carries them; Claude Code shows them as server
-instructions), so nothing has to be installed for an agent to write a good
-walk. The same text is `plugin/skills/walk-author/SKILL.md` for projects that want it
-in their tree; `packages/sidewalk-mcp/src/instructions.ts` is the source.
+Every agent that connects gets these rules from the tools, so nothing has to
+be installed for an agent to write a good walk. Each rule is said where the
+mistake happens:
+
+- the loop, in the server's **instructions** (the MCP initialize handshake
+  carries them; kept under 2,048 characters, because clients cut them):
+  `packages/sidewalk-mcp/src/instructions.ts`;
+- each tool's rules, in its description: `packages/sidewalk-mcp/src/server.ts`;
+- each field's, in the schema the client loads:
+  `packages/walkd/src/schema/index.ts`;
+- a card that is refused, or added with `notes`:
+  `packages/walkd/src/lint.ts`, and the schema for a key the kind does not have;
+- what a result needs from the agent (`next`, `reply`):
+  `packages/sidewalk-mcp/src/ask.ts`.
+
+`plugin/skills/walk-author/SKILL.md` is the longer guide, with bad and good
+cards the lint checks. It is not a copy of any of the above.
 
 - `sequence` is **one page and several things to do on it in order**: `url`,
   2–8 `steps` of `do` → `see`, an optional `pass` line for the whole card.

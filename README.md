@@ -177,9 +177,10 @@ question of yours arrives with the line that tells it to answer in the pane.
   testing.
 - [`CHANGELOG.md`](CHANGELOG.md) is what shipped when.
 - [`PRIVACY.md`](PRIVACY.md) is what is stored where, and what is sent.
-- [`plugin/skills/walk-author/SKILL.md`](plugin/skills/walk-author/SKILL.md) is how to
-  write a good walk. Agents get the same text as MCP server instructions the
-  moment they connect.
+- [`plugin/skills/walk-author/SKILL.md`](plugin/skills/walk-author/SKILL.md) is the
+  longer guide to writing a good walk, with bad and good cards. The rules
+  themselves reach an agent through the tools: each tool's description, each
+  field's help, and what a result says back.
 
 ## Licence
 

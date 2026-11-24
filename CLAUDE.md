@@ -76,8 +76,10 @@ product that used it.
   internal pins, the extension's manifest, the two plugin manifests
   (`plugin/` is the directory's skills-only edition, `plugin-full/` the
   marketplace's, with the server) and every `sidewalk-mcp@X.Y.Z` /
-  `sidewalk-walkd@X.Y.Z` pin in the plugin folders and `instructions.ts`
-  disagree — the places `scripts/version.mjs` lists (16 today). A release is
+  `sidewalk-walkd@X.Y.Z` pin in the plugin folders
+  disagree — the places `scripts/version.mjs` lists (15 today). The token
+  command an agent is handed is not a pin: `ask.ts` builds it from the package
+  version at run time. A release is
   `node scripts/version.mjs set X.Y.Z`, then
   `npx -y npm@11 install --package-lock-only`. Publish order is
   `sidewalk-walkd` → `sidewalk-mcp`, and it is the owner's call.
