@@ -1,0 +1,10 @@
+{
+  "why": "A note with a question mark that asks nothing. info-asks fires; a note costs one sentence, so it stays a note.",
+  "item": {
+    "id": "fa-1",
+    "owner": "agent",
+    "kind": "info",
+    "title": "Note",
+    "body": "What changed? The header."
+  }
+}

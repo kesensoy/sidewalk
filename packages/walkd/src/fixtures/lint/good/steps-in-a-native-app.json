@@ -1,0 +1,23 @@
+{
+  "why": "Steps in the Mac app, which say so in the step. Fine today; a card kind for it is deferred.",
+  "item": {
+    "id": "w16-06",
+    "owner": "agent",
+    "kind": "sequence",
+    "group": "Mac",
+    "title": "The key is checked as you paste it",
+    "url": "https://app.example/download",
+    "steps": [
+      {
+        "do": "In the Mac app's panel, paste a wrong key into the licence key box and press Enter.",
+        "see": "The word refused appears beside the box."
+      },
+      {
+        "do": "Paste the real key from the purchase and press Enter.",
+        "see": "The word accepted appears beside the box."
+      }
+    ],
+    "pass": "Both words show for the right inputs.",
+    "expect": []
+  }
+}

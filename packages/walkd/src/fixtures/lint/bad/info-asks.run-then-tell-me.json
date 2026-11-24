@@ -1,0 +1,14 @@
+{
+  "note": [
+    "info-asks"
+  ],
+  "why": "A command for the person to run and \"tell me here\" when it ends.",
+  "item": {
+    "id": "w16-mac-release-run",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Mac",
+    "title": "Your half of the release: the Mac build",
+    "body": "In a real terminal at the repo root, run: bash scripts/release.sh . When it ends with the signed manifest, tell me here and I upload both installers."
+  }
+}

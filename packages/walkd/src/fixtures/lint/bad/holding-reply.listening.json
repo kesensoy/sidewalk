@@ -1,0 +1,15 @@
+{
+  "note": [
+    "holding-reply"
+  ],
+  "why": "A reply that marked the ask answered and answered nothing.",
+  "item": {
+    "id": "w16-22-reply",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Site",
+    "supersedes": "w16-22",
+    "title": "Listening",
+    "body": "Put the idea in your next verdict on the approve card, and I fold it in."
+  }
+}

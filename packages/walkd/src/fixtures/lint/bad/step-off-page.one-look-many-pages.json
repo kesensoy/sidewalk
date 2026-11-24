@@ -1,0 +1,18 @@
+{
+  "refuse": [
+    "step-off-page"
+  ],
+  "why": "A look that sends the person to four other pages from one card. Its own agent withdrew it.",
+  "item": {
+    "id": "others",
+    "owner": "agent",
+    "kind": "look",
+    "group": "Reading",
+    "title": "Year, one-source show, song, sources",
+    "url": "https://app.example/years/2015",
+    "do": "Skim 2015, then open /shows/2015-07-16-a-festival (one source only), /shows/2007-08-25-another-festival (no setlist), /songs/a-song and /sources.",
+    "see": "Each renders fully, in both themes, with no blank or broken area.",
+    "pass": "Nothing here reads wrong.",
+    "expect": []
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "why": "A step that opens the card's own url, with a trailing slash.",
+  "item": {
+    "id": "own-url",
+    "owner": "agent",
+    "kind": "look",
+    "group": "Settings",
+    "title": "Save survives a reload",
+    "url": "https://app.example/settings",
+    "do": "Open https://app.example/settings/ and press Save.",
+    "see": "Saved.",
+    "pass": "It says Saved.",
+    "expect": []
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "why": "An info that hands over a live channel for a test on another card. It asks nothing outright, so no note fires; the test belongs on the card it is for.",
+  "item": {
+    "id": "w16-22-channel",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Site",
+    "title": "A live channel for the doorbell test",
+    "body": "Live right now, big enough to pass the floor: a-channel. Ring the doorbell for it on the demo page, approve it, and the field should switch within 35 seconds."
+  }
+}

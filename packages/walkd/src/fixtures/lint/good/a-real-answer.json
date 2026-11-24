@@ -1,0 +1,12 @@
+{
+  "why": "A reply that answers the ask.",
+  "item": {
+    "id": "w16-16-reply",
+    "owner": "agent",
+    "kind": "info",
+    "group": "iPhone",
+    "supersedes": "w16-16",
+    "title": "What the switch card is about",
+    "body": "In the app, tap the gear to open the settings panel. Pick any switch, turn it on, then turn it off by tapping the knob itself. Then turn it off by tapping the row's label instead. If it turns off both ways, pass. If it sticks on, issue."
+  }
+}

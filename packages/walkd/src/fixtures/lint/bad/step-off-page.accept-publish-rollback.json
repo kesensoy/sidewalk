@@ -1,0 +1,37 @@
+{
+  "refuse": [
+    "step-off-page"
+  ],
+  "why": "A sequence on a queue page whose steps go to a show page and a publish page and back. Its own agent withdrew it.",
+  "item": {
+    "id": "reviewer-test",
+    "owner": "agent",
+    "kind": "sequence",
+    "group": "Reviewer test",
+    "title": "Accept one date, publish, see it, roll back",
+    "url": "https://app.example/admin/queue?class=date&item=1",
+    "steps": [
+      {
+        "do": "First open /shows/2012-06-10-a-festival in the same tab and note the date line, then come back to this queue address.",
+        "see": "The show page gives the date as \"June 10th, 2012\"."
+      },
+      {
+        "do": "On the queue page, with the date proposal open, press the 1 key.",
+        "see": "\"Accepted.\" and the next date proposal comes up."
+      },
+      {
+        "do": "Go to /admin/publish and press Preview.",
+        "see": "A preview saying it would replace version 1."
+      },
+      {
+        "do": "Press Publish.",
+        "see": "\"Published. Version 2 is live.\""
+      },
+      {
+        "do": "Back on /admin/publish, press Roll back.",
+        "see": "Version 1 is live again."
+      }
+    ],
+    "expect": []
+  }
+}

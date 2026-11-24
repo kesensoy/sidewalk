@@ -1,0 +1,14 @@
+{
+  "note": [
+    "info-asks"
+  ],
+  "why": "A long note that ends in a request about when to put the demo to sleep.",
+  "item": {
+    "id": "w13-a1",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Site",
+    "title": "Your PIN question, answered",
+    "body": "The phone's view-only bar is expected until you paste the operator key, which is the last step of the phone card. Drop the PIN stays open until you have walked the two sleeping cards. Ready for the sleeping cards?"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "why": "An info that says to check a file and run a script again if it is wrong. \"run\" without a colon is too common a word to note on.",
+  "item": {
+    "id": "w16-mac-release-version-note",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Mac",
+    "title": "The tree says the right version for your release run",
+    "body": "If the release script was already running in that minute, check the disk image it prints. If it reads the newer version, run the script again."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "why": "One of the 14 sequences whose steps leave the pane's page for another surface. No legal card exists for this yet (plan §e), so no check fires. Here: Finder and a native app, on a url that is an installer.",
+  "item": {
+    "id": "w16-08",
+    "owner": "agent",
+    "kind": "sequence",
+    "group": "Off the pane",
+    "title": "Mac: remove the only source, relaunch while running",
+    "url": "https://app.example/app/app.dmg",
+    "steps": [
+      {
+        "do": "Press the x on the only source row.",
+        "see": "The setup card is back. No dialog."
+      },
+      {
+        "do": "With the app open, open it again from Finder.",
+        "see": "The running window comes to the front."
+      }
+    ],
+    "expect": []
+  }
+}

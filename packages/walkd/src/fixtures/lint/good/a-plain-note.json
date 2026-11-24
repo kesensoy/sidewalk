@@ -1,0 +1,11 @@
+{
+  "why": "A note that work landed and asks for nothing.",
+  "item": {
+    "id": "w16-17-note",
+    "owner": "agent",
+    "kind": "info",
+    "group": "iPhone",
+    "title": "Operator page on the small screen: confirmed in emulation",
+    "body": "At the outer display's size the top bar wraps onto two rows. The page has no narrow-screen layout; it only flexes. Logged for a web lane after the walk."
+  }
+}

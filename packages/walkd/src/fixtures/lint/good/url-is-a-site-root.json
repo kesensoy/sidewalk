@@ -1,0 +1,15 @@
+{
+  "why": "A card whose url is a real site root: the old \"not the site root\" rule flagged 24 of these and none was wrong.",
+  "item": {
+    "id": "w11-01",
+    "owner": "agent",
+    "kind": "look",
+    "group": "Site",
+    "title": "The landing page",
+    "url": "https://app.example/",
+    "do": "Scroll the page to the end.",
+    "see": "Every section loads; no blank area.",
+    "pass": "Nothing is broken.",
+    "expect": []
+  }
+}

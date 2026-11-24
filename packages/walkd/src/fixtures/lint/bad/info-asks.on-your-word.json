@@ -1,0 +1,14 @@
+{
+  "note": [
+    "info-asks"
+  ],
+  "why": "Work that rides a deploy \"on your word\": a request with no button.",
+  "item": {
+    "id": "w16-unbeta",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Site",
+    "title": "Beta is coming off the whole site",
+    "body": "The Beta chip leaves every page header and the share images are re-rendered without it. It rides the same site deploy as the pricing fixes, on your word, once its checks are green."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "why": "One of the 14 sequences whose steps leave the pane's page for another surface. No legal card exists for this yet (plan §e), so no check fires. Here: another tab.",
+  "item": {
+    "id": "w12-01",
+    "owner": "agent",
+    "kind": "sequence",
+    "group": "Off the pane",
+    "title": "The operator page from home",
+    "url": "https://app.example/",
+    "steps": [
+      {
+        "do": "Press settings, paste the key into the operator key box and press Enter.",
+        "see": "The page reloads as operator."
+      },
+      {
+        "do": "Make one change, then open the demo page in another tab.",
+        "see": "The demo shows the same change."
+      }
+    ],
+    "expect": []
+  }
+}

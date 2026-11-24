@@ -1,0 +1,22 @@
+{
+  "why": "One of the 14 sequences whose steps leave the pane's page for another surface. No legal card exists for this yet (plan §e), so no check fires. Here: another tab.",
+  "item": {
+    "id": "w14-05",
+    "owner": "agent",
+    "kind": "sequence",
+    "group": "Off the pane",
+    "title": "The console wakes the demo",
+    "url": "https://app.example/",
+    "steps": [
+      {
+        "do": "Leave the console alone.",
+        "see": "It refreshes itself and the console appears within about a minute."
+      },
+      {
+        "do": "Open the demo page in another tab.",
+        "see": "The demo is on the channel the console shows."
+      }
+    ],
+    "expect": []
+  }
+}

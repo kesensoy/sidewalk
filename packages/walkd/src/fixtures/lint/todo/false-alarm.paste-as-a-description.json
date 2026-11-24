@@ -1,0 +1,10 @@
+{
+  "why": "\"paste\" describing what landed, not asking. info-asks fires.",
+  "item": {
+    "id": "fa-2",
+    "owner": "agent",
+    "kind": "info",
+    "title": "Note",
+    "body": "Paste works again in the key box."
+  }
+}

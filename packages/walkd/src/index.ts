@@ -3,6 +3,9 @@ export { WalkStore, NotFound } from "./store.js";
 // anything else, so `sidewalk-mcp` re-exports this one rather than keeping a
 // second copy of the rule for `walk_read`'s `openAsks`.
 export { openAsks, stillOpen, type OpenAsk, type Open } from "./asks.js";
+// The checks on a card, for `sidewalk-mcp`: one copy of each rule, exported the
+// way `openAsks` is (lint.ts).
+export { briefNotes, notes, offPage, refusals, type LintHit } from "./lint.js";
 export { createHttpServer, VERSION, type Auth } from "./http.js";
 export { readState, serve, type State } from "./cli.js";
 export { defaultDataDir, defaultStateDir } from "./paths.js";

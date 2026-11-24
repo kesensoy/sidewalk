@@ -1,0 +1,22 @@
+{
+  "why": "One of the 14 sequences whose steps leave the pane's page for another surface. No legal card exists for this yet (plan §e), so no check fires. Here: a terminal and a native app, on a url that is an installer.",
+  "item": {
+    "id": "w16-13",
+    "owner": "agent",
+    "kind": "sequence",
+    "group": "Off the pane",
+    "title": "Windows: launching it again while it runs",
+    "url": "https://app.example/app/setup.exe",
+    "steps": [
+      {
+        "do": "With the app open, launch it again from the Start menu.",
+        "see": "The running window comes to the front."
+      },
+      {
+        "do": "Optional: in a terminal run the server on its port, then launch the app.",
+        "see": "A dialog says the port is already in use."
+      }
+    ],
+    "expect": []
+  }
+}

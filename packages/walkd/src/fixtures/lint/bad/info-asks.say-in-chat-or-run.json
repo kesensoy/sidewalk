@@ -1,0 +1,14 @@
+{
+  "note": [
+    "info-asks"
+  ],
+  "why": "An upload that needs the person to say a word in chat or run a command.",
+  "item": {
+    "id": "w16-win-upload",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Mac",
+    "title": "Windows is built and verified; the upload needs your word",
+    "body": "The run is green and the checksums match. Say run the windows upload in chat and I try once more, or run the upload script yourself."
+  }
+}

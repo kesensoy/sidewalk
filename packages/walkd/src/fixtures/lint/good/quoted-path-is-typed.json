@@ -1,0 +1,15 @@
+{
+  "why": "A step that types a path in quotes: something typed, not a page.",
+  "item": {
+    "id": "help-box",
+    "owner": "agent",
+    "kind": "look",
+    "group": "Search",
+    "title": "The help command",
+    "url": "https://app.example/console",
+    "do": "Type \"/help\" in the box and press Enter.",
+    "see": "A list of commands.",
+    "pass": "The list shows.",
+    "expect": []
+  }
+}

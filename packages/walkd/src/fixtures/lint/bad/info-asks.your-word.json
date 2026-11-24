@@ -1,0 +1,14 @@
+{
+  "note": [
+    "info-asks"
+  ],
+  "why": "A note that something waits on the person's word, with no button that gives it.",
+  "item": {
+    "id": "w16-fav-3",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Site",
+    "title": "Three channels added to the favourites",
+    "body": "They are in the pin file on this machine now. The copy on the server picks them up at the next restart or deploy, which is your word. No rush."
+  }
+}

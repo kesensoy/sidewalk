@@ -1,0 +1,22 @@
+{
+  "why": "One of the 14 sequences whose steps leave the pane's page for another surface. No legal card exists for this yet (plan §e), so no check fires. Here: the phone.",
+  "item": {
+    "id": "w13-01",
+    "owner": "agent",
+    "kind": "sequence",
+    "group": "Off the pane",
+    "title": "Sign in from the phone, no code",
+    "url": "https://app.example/",
+    "steps": [
+      {
+        "do": "On your phone, on cellular, open the address in a fresh tab.",
+        "see": "The waking page or the sign-in page."
+      },
+      {
+        "do": "Sign in.",
+        "see": "You land back on the operator address."
+      }
+    ],
+    "expect": []
+  }
+}

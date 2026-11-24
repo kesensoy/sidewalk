@@ -1,0 +1,14 @@
+{
+  "note": [
+    "info-asks"
+  ],
+  "why": "Steps to follow, closed with \"Dismiss when done\": the dismiss tells the agent nothing about whether they worked.",
+  "item": {
+    "id": "w13-a2",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Site",
+    "title": "The operator key",
+    "body": "Copy, then on the operator page open settings, paste into the operator key box, press Enter. The page reloads as operator and keeps the key in that browser. Dismiss when done."
+  }
+}

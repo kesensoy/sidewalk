@@ -1,0 +1,14 @@
+{
+  "note": [
+    "info-asks"
+  ],
+  "why": "The skill's own Bad example: a deploy that waits on a word typed in chat.",
+  "item": {
+    "id": "w16-site-deploy-word",
+    "owner": "agent",
+    "kind": "info",
+    "group": "Site",
+    "title": "Site deploy is waiting",
+    "body": "The site fixes are committed and tested. Say deploy the site in chat and I try once more. Until then the download page still shows the old version."
+  }
+}
