@@ -37,7 +37,8 @@ const TEXT_PINS = [
   ["plugin-full/skills/walk-author/SKILL.md", 0],   // the byte copy
   ["plugin/README.md", 2],                          // the claude mcp add line, and "`sidewalk-mcp` X"
   ["plugin-full/README.md", 2],                     // the server's npx line, and the token line
-  ["packages/sidewalk-mcp/src/instructions.ts", 1], // the token line every agent is told
+  // Not packages/sidewalk-mcp/src/instructions.ts since 1.3.0: the token line
+  // rides walk_open's `next` and is built from the package version at run time.
 ];
 /** `sidewalk-mcp@1.2.3`, or the version after the name in prose: `sidewalk-mcp 1.2.3`, "`sidewalk-mcp` 1.2.3". */
 const PIN = /sidewalk-(mcp|walkd)(@|`? )(\d+\.\d+\.\d+)/g;
