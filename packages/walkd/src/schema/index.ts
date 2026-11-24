@@ -10,9 +10,9 @@ const FIELD = {
   owner: `Who wrote the card: your name, or the name of the piece of work.`,
   title: `The card's heading, in plain words.`,
   group: `The feature the card belongs to. The pane puts the newest group on top.`,
-  supersedes: `Only on a reply to an ask: the asked item's id. Any reply marks the ask answered, so send it when you have the answer. Naming anything but an open ask is an error.`,
+  supersedes: `Only on a reply to an ask: the asked item's id. Any reply marks the ask answered, so send it only when you have the answer. Naming anything but an open ask is an error.`,
   url: `The exact page. Go opens this and nothing else, so everything on the card happens here.`,
-  target: `What to outline on the page after Go: {text}, {css} or {walkId}.`,
+  target: `What to outline on the page after Go: {text} for visible text, {css} for a selector, or {walkId} for an element's data-walk attribute.`,
   do: `What the person does, on the card's page.`,
   see: `What they should see when it worked.`,
   pass: `The one line that makes it a pass.`,
@@ -24,7 +24,7 @@ const FIELD = {
   sheet: `For a big decision only. Leave it out of a question the person can answer in ten seconds.`,
   facts: `What you found out before asking. Investigate first. For a big decision only.`,
   body: `The note. It asks for nothing: the person can only dismiss it.`,
-  brief: `Two or three sentences the person reads first, under the title: what this build is and what to know before starting. The pane puts the newest group on top, so name groups and never write first, last, top or bottom.`,
+  brief: `Two or three sentences the person reads first, under the title: what this build is and what to know before starting. The pane puts the newest group on top, so name groups and never point at a card by its position (first, last, top, bottom).`,
   project: `The project's slug: lowercase letters, digits, hyphens.`,
   walkTitle: `The walk's title, shown at the top of the pane.`,
   buildRef: `The build this walk is about: a commit, a version or a deploy id.`,
@@ -106,7 +106,7 @@ export type StoredSecret = { label: string; value?: string; file?: string };
  */
 const KIND_HELP = {
   info: `An info is a title and a body with one button, Dismiss. Something the person must do is a look or a sequence; a decision is a question.`,
-  question: `A question is a title and 2–4 options, plus the sheet fields for a big decision.`,
+  question: `A question is a title and 2–4 options. A big decision can add eli5, proposal, why, downsides, facts, recommendation and costIfWrong.`,
   look: `A look is url, do, see and pass.`,
   sequence: `A sequence is url and steps, with an optional pass.`,
 } as const;

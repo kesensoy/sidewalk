@@ -140,7 +140,7 @@ describe("walks + json schema", () => {
     expect(item).toContain("The exact page. Go opens this and nothing else, so everything on the card happens here.");
     expect(item).toContain("Up to 4 values the person copies with a button");
     expect(item).toContain("The note. It asks for nothing: the person can only dismiss it.");
-    expect(JSON.stringify(toJsonSchema().walk)).toContain("never write first, last, top or bottom");
+    expect(JSON.stringify(toJsonSchema().walk)).toContain("never point at a card by its position (first, last, top, bottom)");
   });
 });
 

@@ -23,10 +23,26 @@ type Card = Partial<ItemInput> & { kind?: string; id?: string; title?: string; u
 
 // A go-to word, then an address: a full url, or a path that starts with "/".
 // A quoted path does not match, which is the way out for something the person types.
-const NAV = /\b(?:go(?:\s+back)?\s+to|open|visit|navigate\s+to|head\s+to|load|browse\s+to|switch\s+to|back\s+on)\s+(?:the\s+)?(?:page\s+|address\s+|url\s+)?(https?:\/\/[^\s"'<>)]+|\/[A-Za-z0-9][^\s"'<>),;]*)/gi;
+// The word must be an instruction: "it will open /billing", "press it to open
+// /billing" and "do not open /billing" say what the page does or what to
+// leave alone, so a go-to word right after one of those is not matched.
+const NAV = /(?<!(?:\b(?:will|would|should|may|might|can|could|to|not|never)|n['’]t)\s+)\b(?:go(?:\s+back)?\s+to|open|visit|navigate\s+to|head\s+to|load|browse\s+to|switch\s+to|back\s+on)\s+(?:the\s+)?(?:page\s+|address\s+|url\s+)?(https?:\/\/[^\s"'<>)]+|\/[A-Za-z0-9][^\s"'<>),;]*)/gi;
 
+// What follows an address in a sentence and is not part of it.
+const TRAILING = /[.,;:!?…*\]”’]+$/;
+// A file on the person's disk, not a page: "Open /tmp/demo.csv with the Upload button."
+const FILE_ROOT = /^\/(?:tmp|usr|etc|var|opt|mnt|Users|Applications|Library|System|Volumes)(?:\/|$)/;
+const LOOPBACK = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/;
+
+// The page an address names, for telling two apart: host, port and path. The
+// scheme, the query, the hash, a trailing slash and letter case are left out,
+// and localhost is 127.0.0.1, so only a different page is ever refused.
 const pageOf = (raw: string | undefined, base?: string): string | null => {
-  try { const u = new URL(String(raw), base); return u.origin + u.pathname.replace(/\/+$/, ""); } catch { return null; }
+  try {
+    const u = new URL(String(raw), base);
+    const host = LOOPBACK.test(u.hostname) ? "localhost" : u.hostname;
+    return `${host}:${u.port}${u.pathname.replace(/\/+$/, "")}`.toLowerCase();
+  } catch { return null; }
 };
 
 /** Every place a card's `do` tells the person to open a page that is not the card's url. */
@@ -38,7 +54,8 @@ export function offPage(item: Card): { step: number; named: string }[] {
   const out: { step: number; named: string }[] = [];
   for (const [n, text] of dos) {
     for (const m of String(text ?? "").matchAll(NAV)) {
-      const named = m[1].replace(/[.:]+$/, "");
+      const named = m[1].replace(TRAILING, "");
+      if (FILE_ROOT.test(named)) continue;
       const there = pageOf(named, item.url);
       if (there && there !== home) out.push({ step: n, named });
     }
@@ -50,11 +67,12 @@ export function refusals(item: Card): LintHit[] {
   const off = offPage(item);
   if (!off.length) return [];
   const o = off[0];
-  const where = item.kind === "look" ? "do" : `step ${o.step}`;
+  const where = item.kind === "look" ? "`do`" : `step ${o.step}`;
   return [{ code: "step-off-page", text: `${item.id}: ${where} sends the person to ${o.named}, but Go opens ${item.url} and nothing else, so nothing was added. Put what happens on ${o.named} on its own card with that url, in the same group. If ${o.named} is something they type and not a page, put it in quotes.` }];
 }
 
-const ASKS = /\?|\b(?:tell me|let me know|say\b[^.]{0,40}\bin (?:the )?chat|your word|dismiss (?:this )?when|when (?:you are |you're )?done|please|run:|paste)\b/i;
+// A question mark counts when it ends a word, not inside an address (?q=) or a quoted title.
+const ASKS = /\?(?!\S)|\b(?:tell me|let me know|say\b[^.]{0,40}\bin (?:the )?chat|your word|dismiss (?:this )?when|when (?:you are |you're )?done|please|run:|paste)\b/i;
 const HOLDING = /\b(?:listening|looking into (?:it|this|that)|investigating|working on it|stand by|get back to you|i(?:'ll| will) (?:check|look|find out|reply|answer|update|get back))\b/i;
 
 export function notes(item: Card): LintHit[] {
@@ -76,5 +94,5 @@ const ORDER = /\b(?:first|last|top|bottom)\s+(?:few\s+|two\s+|three\s+)?(?:cards
 
 export function briefNotes(brief: string | undefined): LintHit[] {
   const m = String(brief ?? "").match(ORDER);
-  return m ? [{ code: "brief-order", text: `brief: "${m[0]}" is a position. The pane puts the newest group on top, so positions move as groups land. Name the group, and reopen the walk with the new brief.` }] : [];
+  return m ? [{ code: "brief-order", text: `brief: "${m[0]}" is a position. The pane puts the newest group on top, so positions move as groups land. Name the group instead: call walk_open again with this walk's id and the new brief.` }] : [];
 }

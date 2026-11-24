@@ -79,7 +79,7 @@ describe("WalkStore", () => {
       .toEqual(["n1: info has no `pass`, `url`, so nothing was added. An info is a title and a body with one button, Dismiss. Something the person must do is a look or a sequence; a decision is a question."]);
     expect(await messages(store.addItems(w.id, [
       { id: "q1", kind: "question", owner: "o", title: "t", options: ["a", "b"], secrets: [{ label: "k", value: "v" }] } as never])))
-      .toEqual(["q1: question has no `secrets`, so nothing was added. A question is a title and 2–4 options, plus the sheet fields for a big decision."]);
+      .toEqual(["q1: question has no `secrets`, so nothing was added. A question is a title and 2–4 options. A big decision can add eli5, proposal, why, downsides, facts, recommendation and costIfWrong."]);
     expect((await store.read(w.id)).items).toEqual([]);
     // A plain info still parses, and takes the first seq: the refusals spent none.
     const added = await store.addItems(w.id, [{ id: "n2", kind: "info", owner: "o", title: "t", body: "b" }]);
