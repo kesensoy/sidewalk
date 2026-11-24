@@ -97,7 +97,27 @@ const secrets = z.array(secretSchema).max(4).optional().describe(FIELD.secrets);
  */
 export type StoredSecret = { label: string; value?: string; file?: string };
 
-export const lookInputSchema = z.object({
+/**
+ * A key its kind does not have is refused, not dropped without a word: a
+ * `pass` on an info used to vanish, and the agent believed it had a button.
+ * 0 of 122 real cards carried one (sidewalk 1.3.0), so nothing that worked
+ * stops working. Items are parsed in one place (`store.ts`) and stored items
+ * are never parsed again, so the record is untouched.
+ */
+const KIND_HELP = {
+  info: `An info is a title and a body with one button, Dismiss. Something the person must do is a look or a sequence; a decision is a question.`,
+  question: `A question is a title and 2–4 options, plus the sheet fields for a big decision.`,
+  look: `A look is url, do, see and pass.`,
+  sequence: `A sequence is url and steps, with an optional pass.`,
+} as const;
+export const unknownKey = (id: string, kind: keyof typeof KIND_HELP, keys: string[]) =>
+  `${id}: ${kind} has no ${keys.map(k => `\`${k}\``).join(", ")}, so nothing was added. ${KIND_HELP[kind]}`;
+const strict = <S extends z.core.$ZodLooseShape>(kind: keyof typeof KIND_HELP, shape: S) => z.strictObject(shape, {
+  error: (iss) => iss.code === "unrecognized_keys"
+    ? unknownKey(String((iss.input as { id?: unknown } | undefined)?.id ?? "item"), kind, iss.keys) : undefined,
+});
+
+export const lookInputSchema = strict("look", {
   ...itemBase, kind: z.literal("look"),
   // A page a browser will actually open, and nothing else. `z.url()` on its own
   // takes `javascript:`, `data:` and `chrome://` — an item whose url is a
@@ -113,14 +133,14 @@ export const lookInputSchema = z.object({
  * complex and massive then that'd be a great breakdown." So the decision-sheet
  * block is a breakdown a big question earns, not a form every question fills.
  */
-export const questionInputSchema = z.object({
+export const questionInputSchema = strict("question", {
   ...itemBase, kind: z.literal("question"),
   eli5: z.string().min(1).optional().describe(FIELD.sheet), proposal: z.string().min(1).optional().describe(FIELD.sheet),
   why: z.string().min(1).optional().describe(FIELD.sheet), downsides: z.array(z.string()).max(4).optional().describe(FIELD.sheet),
   facts: z.string().min(1).optional().describe(FIELD.facts), recommendation: z.string().min(1).optional().describe(FIELD.sheet),
   options: z.array(z.string().min(1)).min(2).max(4).describe(FIELD.options), costIfWrong: z.string().min(1).optional().describe(FIELD.sheet),
 });
-export const infoInputSchema = z.object({ ...itemBase, kind: z.literal("info"), body: z.string().min(1).describe(FIELD.body), secrets });
+export const infoInputSchema = strict("info", { ...itemBase, kind: z.literal("info"), body: z.string().min(1).describe(FIELD.body), secrets });
 /**
  * One page, several things to do on it in order. The owner, 2026-09-17, looking at
  * four look cards for one path: "press go does it work? Try this now what does
@@ -132,7 +152,7 @@ export const infoInputSchema = z.object({ ...itemBase, kind: z.literal("info"), 
  */
 export const stepSchema = z.object({ do: z.string().min(1).describe(FIELD.do), see: z.string().min(1).describe(FIELD.see) });
 export type Step = z.infer<typeof stepSchema>;
-export const sequenceInputSchema = z.object({
+export const sequenceInputSchema = strict("sequence", {
   ...itemBase, kind: z.literal("sequence"),
   url: z.url({ protocol: /^https?$/ }).describe(FIELD.url), target: targetSchema.optional(),
   steps: z.array(stepSchema).min(2).max(8).describe(FIELD.steps),

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { WalkStore, NotFound } from "./store.js";
 import type { VerdictInput } from "./schema/index.js";
+import { ZodError } from "zod";
 
 let dir: string; let store: WalkStore;
 beforeEach(async () => { dir = await fs.mkdtemp(path.join(os.tmpdir(), "walkd-")); store = new WalkStore(dir); });
@@ -63,6 +64,26 @@ describe("WalkStore", () => {
     await store.addItems(w.id, [look("a")]);
     await expect(store.addItems(w.id, [look("a")])).rejects.toThrow(/duplicate/);
     await expect(store.addItems("nope", [look("z")])).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it("refuses a key the item's kind does not have, saying which, and spends no seq", async () => {
+    // A `pass` on an info used to be dropped without a word (sidewalk 1.3.0).
+    const w = await store.open({ project: "p", title: "t", buildRef: "b" });
+    const messages = async (p: Promise<unknown>) => {
+      const e = await p.then(() => undefined, (x: unknown) => x);
+      expect(e).toBeInstanceOf(ZodError);
+      return (e as ZodError).issues.map(i => i.message);
+    };
+    expect(await messages(store.addItems(w.id, [
+      { id: "n1", kind: "info", owner: "o", title: "t", body: "b", pass: "press pass", url: "https://x.example/a" } as never])))
+      .toEqual(["n1: info has no `pass`, `url`, so nothing was added. An info is a title and a body with one button, Dismiss. Something the person must do is a look or a sequence; a decision is a question."]);
+    expect(await messages(store.addItems(w.id, [
+      { id: "q1", kind: "question", owner: "o", title: "t", options: ["a", "b"], secrets: [{ label: "k", value: "v" }] } as never])))
+      .toEqual(["q1: question has no `secrets`, so nothing was added. A question is a title and 2–4 options, plus the sheet fields for a big decision."]);
+    expect((await store.read(w.id)).items).toEqual([]);
+    // A plain info still parses, and takes the first seq: the refusals spent none.
+    const added = await store.addItems(w.id, [{ id: "n2", kind: "info", owner: "o", title: "t", body: "b" }]);
+    expect(added[0].seq).toBe(1);
   });
 
   it("withdraws by appending, never rewriting", async () => {
@@ -544,18 +565,18 @@ describe("a secret on an item", () => {
     expect(reloaded.secrets).toBeUndefined();
   });
 
-  it("refuses more than four, and drops them from a question", async () => {
+  it("refuses more than four, and refuses them on a question", async () => {
     const w = await store.open({ project: "p", title: "t", buildRef: "b" });
     const five = [1, 2, 3, 4, 5].map(n => ({ label: `k${n}`, value: `v${n}` }));
     await expect(store.addItems(w.id, [{ ...look("a"), secrets: five }])).rejects.toThrow();
     // A decision is not a thing you paste, so `question` has no `secrets` in
-    // its schema and one sent anyway never reaches the item.
-    const [q] = await store.addItems(w.id, [{
+    // its schema, and one sent anyway is refused (it used to be dropped
+    // without a word; strict since 1.3.0). Nothing reaches the record.
+    await expect(store.addItems(w.id, [{
       id: "q", kind: "question" as const, owner: "gate", title: "q", options: ["a", "b"],
       secrets: [{ label: "k", value: "v" }],
-    } as any]);
-    expect(q).not.toHaveProperty("secrets");
-    const raw = await fs.readFile(itemsFile(w.id), "utf8");
+    } as any])).rejects.toThrow(/question has no `secrets`/);
+    const raw = await fs.readFile(itemsFile(w.id), "utf8").catch(() => "");
     expect(raw).not.toContain('"v"');
   });
 });
