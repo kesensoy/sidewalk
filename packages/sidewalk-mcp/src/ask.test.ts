@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Item, Verdict } from "sidewalk-walkd/schema";
-import { openAsks, replyLine, stillOpen, withReply } from "./ask.js";
+import { BLOCKED_NEXT, NOTHING_OPEN, OPEN_NEXT, SHOT_OFF, STARTED, nobody, openAsks, openNext, replyLine, stillOpen, waitNext, withReply } from "./ask.js";
 
 const look = (id: string, seq: number, extra: Partial<Item> = {}): Item =>
   ({ id, kind: "look", owner: "gate", title: id, url: "http://127.0.0.1:9340/", do: "d", see: "s", pass: "p",
@@ -26,6 +26,44 @@ describe("the reply line on an ask", () => {
     const filed = v("a", "ask", 1, "which build is this?");
     const { reply, ...rest } = withReply(filed) as Verdict & { reply: string };
     expect(rest).toEqual(filed);
+  });
+});
+
+describe("the next line on a verdict", () => {
+  it("rides an undo, a blocked verdict and a screenshot turned off", () => {
+    expect(withReply({ ...v("w16-04", "undo", 42), retracts: 41 }).next)
+      .toBe("The person took back verdict 41 on w16-04. Unwind what you built on it. w16-04 is open again: expect a new answer.");
+    expect(withReply(v("a", "blocked", 2, "expect[1] present #x: not found")).next).toBe(BLOCKED_NEXT);
+    const off = v("a", "issue", 3, "hairline");
+    off.context.screenshotError = "off: the person turned screenshots down";
+    expect(withReply(off).next).toBe(SHOT_OFF);
+  });
+  it("is absent on a pass and a decision, and an ask carries reply exactly as before", () => {
+    expect("next" in withReply(v("a", "pass", 1))).toBe(false);
+    expect("next" in withReply({ ...v("a", "decision", 2), option: "Hide it" })).toBe(false);
+    const asked = withReply(v("a", "ask", 3, "which build?"));
+    expect(asked.reply).toBe(replyLine("a"));
+    expect("next" in asked).toBe(false);
+  });
+});
+
+describe("the next line on walk_open and an empty walk_wait", () => {
+  it("names the connect command only at viewers 0, and started only then", () => {
+    expect(openNext({ viewers: 1, started: true, version: "9.9.9" })).toBe(OPEN_NEXT);
+    const zero = openNext({ viewers: 0, started: true, version: "9.9.9" });
+    expect(zero).toContain("npx -y sidewalk-walkd@9.9.9 token --copy");
+    expect(zero).toContain("Never ask the person for that value and never print it");
+    expect(zero.endsWith(STARTED)).toBe(true);
+    expect(openNext({ viewers: 0, version: "9.9.9" })).not.toContain(STARTED);
+  });
+  it("says what is owed, and that nothing is open", () => {
+    expect(waitNext({ viewers: 1, open: { cards: [], asks: [] }, version: "1" })).toBe(NOTHING_OPEN);
+    expect(waitNext({ viewers: 1, open: { cards: [], asks: ["w16-22"] }, version: "1" }))
+      .toBe("You owe an answer on w16-22: add an info or question item with supersedes set to that id. No card is waiting on the person, so walk_wait returns at once until one is.");
+    expect(waitNext({ viewers: 1, open: { cards: ["a"], asks: ["w16-22"] }, version: "1" }))
+      .toBe("You owe an answer on w16-22: add an info or question item with supersedes set to that id.");
+    expect(waitNext({ viewers: 1, open: { cards: ["a"], asks: [] }, version: "1" })).toBeUndefined();
+    expect(waitNext({ viewers: 0, open: { cards: ["a"], asks: [] }, version: "1" })).toBe(nobody("1"));
   });
 });
 
