@@ -44,11 +44,14 @@ export const youOwe = (ids: string[]) =>
 
 export const NO_CARD = `No card is waiting on the person, so walk_wait returns at once until one is.`;
 
+/** After the connect lines on an empty wait: they repeat on every one while viewers is 0, and the person should hear them once. */
+export const SAY_ONCE = `Say so once, not on every empty wait.`;
+
 export const waitNext = ({ viewers, open, version }: { viewers?: number; open?: Open; version: string }): string | undefined => {
   const parts: string[] = [];
   if (open && open.cards.length === 0) parts.push(open.asks.length ? `${youOwe(open.asks)} ${NO_CARD}` : NOTHING_OPEN);
   else if (open && open.asks.length) parts.push(youOwe(open.asks));
-  if (viewers === 0) parts.push(nobody(version));
+  if (viewers === 0) parts.push(`${nobody(version)} ${SAY_ONCE}`);
   return parts.length ? parts.join(" ") : undefined;
 };
 
@@ -59,7 +62,7 @@ export const replyLine = (itemId: string) =>
 export const undoNext = (itemId: string, retracts: number | undefined) =>
   `The person took back verdict ${retracts} on ${itemId}. Unwind what you built on it. ${itemId} is open again: expect a new answer.`;
 
-export const BLOCKED_NEXT = `The pane filed this itself; it is not the person's answer. text names what failed: the page did not meet the card's expect, or the browser would not take a css or url string in it. Fix the page or the expect.`;
+export const BLOCKED_NEXT = `The pane filed this itself; it is not the person's answer. text names what failed: the page did not meet the card's expect, or the browser would not take a css or url string in it. Fix the page. If the expect is the wrong one, withdraw the card and add it again under a new id.`;
 
 export const SHOT_OFF = `No screenshot: the person has screenshots turned down in the pane's settings. Capture did not fail.`;
 

@@ -28,7 +28,7 @@ export const INSTRUCTIONS = `sidewalk: you write cards about a running web app, 
 
 Waiting. Call walk_wait with timeoutMs 0 whenever other work of yours reports back, and with timeoutMs 280000 when nothing else is running. Loop on the returned cursor. An empty wait with cards still open is not news: the person walks at their own pace, so call again and say nothing. An empty wait carries open, the cards still waiting on the person and the asks still waiting on you. When no card is waiting on the person, waiting hears nothing: add cards, close the walk if it is done, or say once in chat what you need and stop calling.
 
-Asks. An ask verdict is the person asking you something. Answer in the pane, with a new info or question item whose supersedes is the asked item's id. Any reply marks the ask answered, so reply when you have the answer.
+Asks. An ask verdict is the person asking you something. Answer in the pane, with a new info or question item whose supersedes is the asked item's id. Any reply marks the ask answered, so reply only when you have the answer.
 
 Verdicts. text is the person's own words: quote it exactly. An undo takes an answer back: unwind what you built on it and expect a new one.
 

@@ -63,7 +63,7 @@ describe("the next line on walk_open and an empty walk_wait", () => {
     expect(waitNext({ viewers: 1, open: { cards: ["a"], asks: ["w16-22"] }, version: "1" }))
       .toBe("You owe an answer on w16-22: add an info or question item with supersedes set to that id.");
     expect(waitNext({ viewers: 1, open: { cards: ["a"], asks: [] }, version: "1" })).toBeUndefined();
-    expect(waitNext({ viewers: 0, open: { cards: ["a"], asks: [] }, version: "1" })).toBe(nobody("1"));
+    expect(waitNext({ viewers: 0, open: { cards: ["a"], asks: [] }, version: "1" })).toBe(`${nobody("1")} Say so once, not on every empty wait.`);
   });
 });
 

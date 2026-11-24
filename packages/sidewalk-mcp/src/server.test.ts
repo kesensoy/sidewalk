@@ -348,6 +348,46 @@ describe("an empty wait", () => {
   });
 });
 
+describe("an empty wait, and a verdict that lands between its two reads", () => {
+  const ctx = { url: "http://127.0.0.1:9340/", viewport: [1, 1] as [number, number], console: [], userAgent: "ua" };
+
+  // Found in review. walk_wait asks the daemon for verdicts and then reads the
+  // walk for what is open. A verdict that matures between the two closes the
+  // last card in the read without being in the wait, and the agent was told
+  // "no card is waiting" and to stop calling, with that verdict unheard.
+  it("hands back the verdict that closed the last card, never a stop", async () => {
+    const real = new DaemonClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, os.tmpdir());
+    for (const timeoutMs of [0, 280000]) {
+      const walk = `race-${timeoutMs}`;
+      let landed = false;
+      const racing = new Proxy(real, { get(t, k) {
+        if (k !== "read") { const v = Reflect.get(t, k, t); return typeof v === "function" ? v.bind(t) : v; }
+        return async (w: string, after?: number) => {
+          if (w === walk && !landed) { landed = true; await store.addVerdict(walk, { itemId: "a", kind: "pass", text: "just in time", nonce: `n-${walk}`, context: ctx }); }
+          return t.read(w, after);
+        };
+      } });
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      await buildServer(racing).connect(a);
+      const agent = new Client({ name: "race", version: "0" }); await agent.connect(b);
+      await agent.callTool({ name: "walk_open", arguments: { project: "race", title: "Race", buildRef: "b", id: walk } });
+      await agent.callTool({ name: "walk_add_items", arguments: { walk, items: [
+        { id: "a", kind: "look", owner: "gate", title: "a", url: "http://127.0.0.1:9340/", do: "d", see: "s", pass: "p" }] } });
+      const t = Date.now();
+      const r = text(await agent.callTool({ name: "walk_wait", arguments: { walk, after: 0, timeoutMs } }));
+      expect(Date.now() - t).toBeLessThan(5000);
+      expect(landed).toBe(true);
+      expect(r.verdicts.map((v: { text: string }) => v.text), walk).toEqual(["just in time"]);
+      expect("next" in r, walk).toBe(false);
+      // And the call after it is the one that says nothing is open.
+      const after = text(await agent.callTool({ name: "walk_wait", arguments: { walk, after: r.cursor, timeoutMs } }));
+      expect(after.verdicts).toEqual([]);
+      expect(after.next).toContain(NOTHING_OPEN);
+      await agent.close();
+    }
+  });
+});
+
 /**
  * A client that never shows instructions (REPORTED for some): every fact the
  * loop needs is in a description or a result. This walk is scripted without

@@ -22,7 +22,7 @@ export const VERSION: string = createRequire(import.meta.url)("../package.json")
  * and its example last.
  */
 export const DESCRIPTIONS = {
-  walk_open: `Open a walk, or reopen one. Call it once per build, when the build is live. brief is two or three sentences the person reads first, under the title: what this build is and what to know before starting. It stays put while cards move, so name groups in it and never write first, last, top or bottom. Reopening with a new brief replaces it. Returns the walk, viewers (how many side panels are watching) and next (what to do now, and what to tell the person when viewers is 0). notes, when present, name something to fix in the brief.`,
+  walk_open: `Open a walk, or reopen one. Call it once per build, when the build is live. brief is two or three sentences the person reads first, under the title: what this build is and what to know before starting. It stays put while cards move, so name groups in it and never point at a card by its position (first, last, top, bottom). Reopening with a new brief replaces it. Returns the walk, viewers (how many side panels are watching) and next (what to do now, and what to tell the person when viewers is 0). notes, when present, name something to fix in the brief.`,
 
   walk_add_items: `Add cards to a walk. Returns {seqs}. A card that is wrong in a way sidewalk can check is not added, and the error says why. A card it took but doubts adds notes to the result: fix what each one names before you wait.
 
@@ -47,7 +47,7 @@ To answer an ask, add an info or question with supersedes set to the asked item'
 Example:
 {"walk":"w1","items":[{"kind":"sequence","id":"lock-1","owner":"agent","group":"Channel lock","title":"Lock a channel, then clear it","url":"https://app.example/settings/channels","steps":[{"do":"Press Lock on the row named general.","see":"A padlock shows on the row."},{"do":"Reload the page.","see":"The padlock is still there."},{"do":"Press Lock again.","see":"The padlock is gone."}],"pass":"The lock holds through a reload, then clears."},{"kind":"question","id":"lock-q","owner":"agent","group":"Channel lock","title":"Should a locked channel hide from search?","options":["Hide it","Keep it listed"]}]}`,
 
-  walk_wait: `Wait for verdicts after cursor \`after\`. This is the only way you hear the person. timeoutMs 0 returns what is there now; up to 280000 waits until one arrives. Loop on the returned cursor. Returns {verdicts, cursor, closed}. A verdict's text is the person's own words: quote it exactly. Kinds: pass, pass-note, issue, skip, decision (with option), dismiss, ask, undo, blocked (the pane's own, filed when an expect did not hold). A verdict reaches you about 10 seconds after the person files it, their time to take it back. An issue carries screenshotPath, a file you can read. A verdict that needs something from you carries reply or next: do what it says. An empty result adds viewers and open: open.cards wait on the person, open.asks wait on you. With cards open, an empty wait is not news: call again and say nothing. When open.cards is empty the call returns at once with next, because no card is waiting on the person.`,
+  walk_wait: `Wait for verdicts after cursor \`after\`. This is the only way you hear the person. timeoutMs 0 returns what is there now: use it when other work of yours reports back. 280000 waits for a verdict: use it when nothing else is running. Loop on the returned cursor. Returns {verdicts, cursor, closed}. A verdict's text is the person's own words: quote it exactly. Kinds: pass, pass-note, issue, skip, decision (with option), dismiss, ask, undo, blocked (the pane's own, filed when an expect did not hold). A verdict reaches you about 10 seconds after the person files it, their time to take it back. An issue carries screenshotPath, a file you can read. A verdict that needs something from you carries reply or next: do what it says. An empty result adds viewers and open: open.cards wait on the person, open.asks wait on you. With cards open, an empty wait is not news: call again and say nothing. When open.cards is empty the call returns at once with next, because no card is waiting on the person.`,
 
   walk_read: `Read the walk: its header, every item, and verdicts after \`after\` (absent or 0 = all). For picking a walk back up; walk_wait is the loop. Also returns openAsks, every ask nothing has answered yet. On each item the latest verdict that is not blocked is the one that counts. Values behind a card's Copy buttons are never returned.`,
 
@@ -113,6 +113,19 @@ export function buildServer(client: DaemonClient): McpServer {
       const next = waitNext({ viewers, open, version: VERSION });
       return { ...r, ...(viewers === undefined ? {} : { viewers }), ...(open === undefined ? {} : { open }), ...(next === undefined ? {} : { next }) };
     };
+    // An empty answer is settled before it is handed back. The list of open
+    // cards is read after the wait, and a verdict that matures between the two
+    // closes its card in that read without being in the wait: told "no card is
+    // open" the agent would stop calling with a verdict it never heard. So
+    // when the read finds no card open, the wait is asked once more, and what
+    // closed the last card is returned in the same call.
+    // `done` is true when no card is open, which is when a wait returns at once.
+    const settled = async (r: Waited): Promise<{ done: boolean; result: () => Promise<unknown> }> => {
+      const open = await openNow();
+      if (!open || open.cards.length) return { done: false, result: () => empty(r, open) };
+      const again = await client.wait(a.walk, a.after, 0);
+      return { done: true, result: async () => again.verdicts.length ? answered(again) : again.closed ? again : empty(again, open) };
+    };
     const now = await client.wait(a.walk, a.after, 0);
     if (now.verdicts.length) return answered(now);
     if (now.closed) return now;
@@ -121,12 +134,12 @@ export function buildServer(client: DaemonClient): McpServer {
     // 44 empty waits over 201 minutes with nothing open). A verdict still
     // inside the person's take-back window is not in this read, so its card
     // counts as open and the wait below blocks until it matures.
-    const open = await openNow();
-    if (a.timeoutMs === 0 || (open && open.cards.length === 0)) return empty(now, open);
+    const first = await settled(now);
+    if (a.timeoutMs === 0 || first.done) return first.result();
     const r = await client.wait(a.walk, a.after, a.timeoutMs);
     if (r.verdicts.length) return answered(r);
     if (r.closed) return r;
-    return empty(r, await openNow());
+    return (await settled(r)).result();
   }));
   s.registerTool("walk_read", {
     description: DESCRIPTIONS.walk_read,
