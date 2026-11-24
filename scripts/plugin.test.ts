@@ -18,6 +18,8 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { briefNotes, notes, refusals } from "sidewalk-walkd";
+import { itemInputSchema } from "sidewalk-walkd/schema";
 
 const root = path.resolve(import.meta.dirname, "..");
 const readText = (f: string) => fs.readFileSync(path.join(root, f), "utf8");
@@ -234,48 +236,55 @@ describe("the skills", () => {
   });
 
   /**
-   * The skill and the MCP server's instructions are the same guidance in two
-   * places, and the one place they are easiest to let drift is a sentence added
-   * to one of them. The skill is Markdown — reflowed, with backticks round the
-   * tool names — so they are not byte-identical and cannot be; what is compared
-   * is the sentences, with the wrapping and the backticks taken out.
-   *
-   * Anything added to either file that a reader is meant to act on belongs in
-   * both, and belongs in this list. The deliberate exceptions: the skill's
-   * opening pointer to the setup skill (the instructions only reach an agent
-   * whose server is connected), and the command after "never print it" plus
-   * the `secrets` bullets and the `supersedes` refusal, which only the
-   * instructions carry.
+   * Since 1.3.0 the skill is the longer guide and not a copy of the server's
+   * instructions (which now hold only the loop). What keeps it honest is that
+   * its examples are checked by the same lint the server runs: every Bad card
+   * draws a refusal or a note, every Good card draws none.
    */
-  it("says the same sentences as the MCP server's instructions where the two overlap", () => {
-    const flat = (s: string) => s.replace(/`/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
-    const guide = flat(readText("packages/sidewalk-mcp/src/instructions.ts"));
-    const text = flat(readText("plugin/skills/walk-author/SKILL.md"));
-    const BOTH = [
-      "viewers is how many panels hold walkd's stream. At 0 nobody is watching: tell the person to open the sidewalk side panel and press Connect. If Connect does not work, the panel's gear shows the command to run and the field to paste into. Never ask the person for that value and never print it.",
-      "walk_open returns it, and so does a walk_wait that comes back empty. started: true on walk_open means this session started walkd itself, so the person has seen nothing about it at all.",
-      "A verdict's text is the person's words verbatim: quote it, never paraphrase or trim it.",
-      "Nothing can push to you.",
-      "An info never asks the person for anything: its one button is Dismiss, and a dismiss tells you nothing. A decision is a question; something the person must do is a sequence or look with a pass to press. A card with a verdict is closed: the rest of a half-done sequence is a new card.",
-      "Reply only when you have the answer: a holding reply closes the ask and the pane shows it as answered. An ask you can read two ways gets a question whose options are the readings.",
-      "The one exception: an empty wait carries open, the ids of the cards still waiting on the person and of the asks still waiting on you; when both are empty the pane has nothing for the person, so add cards or say once in chat what you need, and do not poll in silence.",
-      "A card carries every input the person needs: the channel, the key, the file. A step that is yours to do, do before the card goes up.",
-    ];
-    for (const sentence of BOTH) {
-      expect(guide, `instructions.ts is missing: ${sentence}`).toContain(flat(sentence));
-      expect(text, `SKILL.md is missing: ${sentence}`).toContain(flat(sentence));
+  it("shows Bad cards the lint flags and Good cards it leaves alone", () => {
+    const text = readText("plugin/skills/walk-author/SKILL.md");
+    const blocks = [...text.matchAll(/^(Bad|Good)[^\n]*:\n\n```json\n([\s\S]*?)\n```/gm)];
+    expect(blocks.map(b => b[1]).filter(v => v === "Bad").length).toBeGreaterThanOrEqual(3);
+    expect(blocks.map(b => b[1]).filter(v => v === "Good").length).toBeGreaterThanOrEqual(3);
+    for (const [, verdict, json] of blocks) {
+      const items = ([] as unknown[]).concat(JSON.parse(json)).map(i => itemInputSchema.parse(i));
+      const hits = items.flatMap(i => [...refusals(i), ...notes(i)]);
+      if (verdict === "Bad") expect(hits.length, json).toBeGreaterThan(0);
+      else expect(hits, json).toEqual([]);
     }
-    // The instructions alone name the command, pinned to this release.
-    expect(guide).toContain(`The command is npx -y sidewalk-walkd@${mcpPkg.version} token --copy;`);
-    // And never the token itself, in either: the agent is told the fact, never
+    const briefs = Object.fromEntries([...text.matchAll(/^(Bad|Good): `(.+?)`$/gm)].map(m => [m[1], m[2]]));
+    expect(briefNotes(briefs.Bad).map(n => n.code)).toEqual(["brief-order"]);
+    expect(briefNotes(briefs.Good)).toEqual([]);
+  });
+
+  /**
+   * The few sentences the skill shares on purpose with what the server says
+   * (the instructions or a tool description), compared with the wrapping and
+   * the backticks taken out, so neither can change them alone.
+   */
+  it("says the shared sentences in the same words as the server", () => {
+    const flat = (s: string) => s.replace(/`/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+    const server = flat(readText("packages/sidewalk-mcp/src/instructions.ts") + " " + readText("packages/sidewalk-mcp/src/server.ts"));
+    const text = flat(readText("plugin/skills/walk-author/SKILL.md"));
+    for (const sentence of [
+      "Nothing can push to you",
+      "Go opens the card's url and nothing else",
+      "The pane puts the newest group on top",
+      "An empty wait with cards still open is not news",
+      "A step never sends the person to another page",
+    ]) {
+      expect(server, `the server is missing: ${sentence}`).toContain(sentence);
+      expect(text, `SKILL.md is missing: ${sentence}`).toContain(sentence);
+    }
+    // Never the token itself, in either: the agent is told the fact, never
     // handed the secret.
-    for (const s of [guide, text]) expect(s).not.toMatch(/[A-Za-z0-9_-]{43}/);
+    for (const s of [server, text]) expect(s).not.toMatch(/[A-Za-z0-9_-]{43}/);
   });
 });
 
-describe("every npx line in both editions and in the instructions", () => {
+describe("every npx line in both editions", () => {
   it("runs an exact sidewalk package at this release", () => {
-    const files = [...textFiles("plugin"), ...textFiles("plugin-full"), "packages/sidewalk-mcp/src/instructions.ts"];
+    const files = [...textFiles("plugin"), ...textFiles("plugin-full")];
     let n = 0;
     for (const f of files) {
       const text = readText(f);
@@ -285,9 +294,10 @@ describe("every npx line in both editions and in the instructions", () => {
       }
       expect(text, f).not.toMatch(/sidewalk-(mcp|walkd)@(latest|[\^~])/);
     }
-    // The setup skill, both READMEs (three lines), instructions.ts. The full
-    // manifest's args are held by their own test above.
-    expect(n).toBeGreaterThanOrEqual(5);
+    // The setup skill and both READMEs (three lines). The full manifest's args
+    // are held by their own test above; the connect command the server tells an
+    // agent is built from its own version at run time (server.test.ts).
+    expect(n).toBeGreaterThanOrEqual(4);
   });
 
   it("spells no other version after a package name, in a line or in prose", () => {
