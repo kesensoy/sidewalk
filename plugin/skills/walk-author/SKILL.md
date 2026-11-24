@@ -125,9 +125,9 @@ Good: `The Reading group is just looking. The Reviewer test group is a scripted 
 An `ask` verdict is the person asking you something. Answer in the pane: a
 new `info` or `question` item, in the same group, with `supersedes` set to
 the asked item's id. Any reply marks the ask answered and the pane shows it
-that way, so reply when you have the answer. An ask you can read two ways
-gets a `question` whose options are the readings. Withdrawing a reply opens
-the ask again.
+that way, so reply only when you have the answer. An ask you can read two
+ways gets a `question` whose options are the readings. Withdrawing a reply
+opens the ask again.
 
 Bad, a reply that answers nothing:
 
