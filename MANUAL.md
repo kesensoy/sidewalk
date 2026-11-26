@@ -686,6 +686,14 @@ for each one is in the extension's service worker console
 `chrome.storage.local.get("walkd:dead")`). Re-ask the item rather than guessing
 what they said.
 
+A closed walk is the one case with no second answer: walkd refuses every
+verdict on it, Undo included. So the pane does not offer one. A walk the agent
+closed stays on the pane below the open ones, its cards keep their words and
+lose every button, and it reads *This walk is closed.* once above them, with the
+`walk_close` summary under it. A verdict that was on its way when the walk
+closed shows that, not the retry line. Cards still unanswered at the close are
+the agent's to put on the next walk.
+
 ## 5. Item rules
 
 Every agent that connects gets these rules from the tools, so nothing has to

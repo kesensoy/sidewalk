@@ -1,6 +1,6 @@
 import type { ConnectAnswer, GoResult, SwState, SwToPanel, PanelToSw, TokenAnswer, TokenCheck, VerdictDraft } from "./protocol.js";
 import { NO_ACCESS_SAID, badSelectorLine } from "./expect.js";
-import { COPIED_LABEL, COPIED_NOTE, COPY_LABEL, SECRET_DOTS, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, applyChoices, drainPercent, needsText, needsTokenLine, receiptSay, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, type Choices, type Connecting, type Mending } from "./render.js";
+import { COPIED_LABEL, COPIED_NOTE, COPY_LABEL, SECRET_DOTS, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, applyChoices, drainPercent, needsText, orderWalks, refusalsFor, needsTokenLine, receiptSay, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, type Choices, type Connecting, type Mending } from "./render.js";
 import { type Area, type Stopped, ASK_TIMEOUT_MS, NATIVE_PERMISSION, armConnect, askHost, askStop, canAskHere, freshRuntime, takeArmed } from "./native.js";
 import { noticeHalf } from "./version.js";
 import { StoreCheck, updateStatus } from "./store.js";
@@ -717,7 +717,6 @@ function paint() {
   // once walkd has let the pane in, nobody needs to be told how to get a token.
   document.getElementById("token-how")!.hidden = !state.needsToken;
   paintTokenField();
-  const refused = new Set((state.refused ?? []).map(r => r.itemId));
   const status = document.getElementById("status")!;
   // Design language v3, §Motion: the line says which daemon, and on which port,
   // in both states; the queued and refused counts follow either one.
@@ -742,7 +741,12 @@ function paint() {
   // Parsed apart from the page and checked before it is live (`markup.ts`),
   // never assigned to innerHTML as a string.
   setMarkup(document.getElementById("walks")!,
-    state.walks.map(w => renderWalk(w, { drafts, refused, confirming, ticks, now: Date.now(), graceMs: state.graceMs })).join("") || empty);
+    orderWalks(state.walks).map(w => {
+      // Each walk's own refusals: item ids are the agent's, and a closed walk's
+      // `a` is not the open walk's `a`.
+      const r = refusalsFor(w.walk, state.refused ?? []);
+      return renderWalk(w, { drafts, refused: r.items, walkClosed: r.closed, confirming, ticks, now: Date.now(), graceMs: state.graceMs });
+    }).join("") || empty);
   // The pane's own version is the manifest's. chrome.runtime.getManifest is
   // WebExtension-standard (Firefox has it), not Chrome-only.
   const mine = chrome.runtime.getManifest().version;

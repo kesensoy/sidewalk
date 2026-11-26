@@ -582,11 +582,11 @@ function endStream(ac: AbortController, e?: unknown) {
  *
  * A walk we watched close is one the human may be in the middle of. Erasing
  * its cards the instant the agent closes it takes the note they were typing
- * with it, and hides the refusal their next click earns: a verdict on a closed
- * walk is exactly the 400 that `walkd:dead` and the card's "Answer this one
- * again" line exist for (README §4), and neither can be seen on a card that is
- * no longer on screen. So a closed walk stays, answerable, until this worker
- * goes away — which it does as soon as the pane is closed.
+ * with it, and a verdict that was already on its way would be refused out of
+ * sight. So a closed walk stays on the pane until this worker goes away — which
+ * it does as soon as the pane is closed — and reads as closed: its cards keep
+ * their words and lose every button, because the daemon refuses any verdict on
+ * a closed walk (render.ts `closedCard`).
  *
  * A walk that vanished for any other reason is forgotten.
  */
@@ -699,7 +699,7 @@ async function fullState(): Promise<SwState> {
   const dead = await queue.dead();
   s.queued = await queue.size();
   s.dead = dead.length;
-  s.refused = dead.map(d => ({ itemId: d.verdict.itemId, error: d.error }));
+  s.refused = dead.map(d => ({ itemId: d.verdict.itemId, error: d.error, walk: d.walk, at: d.at }));
   const port = s.port ?? DEFAULT_PORT;
   s.everConnected = connectedPorts.has(port) || Boolean(await storage.get(connectedKey(port)).catch(() => undefined));
   // Whether there is one, never which one: the gear's field draws a run of dots

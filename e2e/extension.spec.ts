@@ -1055,23 +1055,24 @@ test("an item added after the daemon is restarted still reaches the pane", async
   await expect(panel.locator("#status")).toContainText(`Connected to walkd on ${PORT}`, { timeout: 15_000 });
 });
 
-test("a verdict the daemon refuses is counted, and its card asks for the answer again", async () => {
-  const { site, panel } = await setup("w-refuse");
+test("a walk the agent closes keeps its cards' words and takes their buttons away", async () => {
+  const { panel } = await setup("w-refuse");
   await addItems("w-refuse", [lookItem("r1", { title: "Answered too late" })]);
-  await expect(panel.locator('[data-item="r1"]')).toBeVisible({ timeout: 10_000 });
+  await expect(panel.locator('[data-item="r1"] button[data-kind="pass"]')).toBeVisible({ timeout: 10_000 });
 
   // The agent closes the walk while the pane is open and the person is mid-item.
+  // walkd refuses every verdict on a closed walk, so the pane offers none.
   expect((await post("/walks/w-refuse/close", { summary: "done" })).status).toBe(200);
   await expect.poll(() => read("w-refuse").then(r => Boolean(r.walk.closedAt)), { timeout: 10_000 }).toBe(true);
 
-  await clickInPanel(panel, site, '[data-item="r1"] button[data-kind="pass"]');
-  await expect(panel.locator("#status")).toContainText("1 refused", { timeout: 20_000 });
-  await expect(panel.locator('[data-item="r1"] .refused')).toHaveText("Refused by the walk server. Answer this one again.");
+  await expect(panel.locator('[data-item="r1"].closed')).toBeVisible({ timeout: 10_000 });
+  await expect(panel.locator('[data-item="r1"] h3')).toHaveText("Answered too late");
+  await expect(panel.locator('[data-item="r1"] button, [data-item="r1"] textarea')).toHaveCount(0);
+  // Earlier tests' walks are on this pane too, closed; these two are this walk's.
+  await expect(panel.locator('header[data-walk-id="w-refuse"] + p.empty')).toHaveText("This walk is closed.");
+  await expect(panel.locator('header[data-walk-id="w-refuse"] + p.empty + p.summary')).toHaveText("done");
+  await expect(panel.locator('[data-item="r1"] .refused')).toHaveCount(0);
   expect(await countOf("w-refuse")).toBe(0);
-
-  // The dead letter is this test's; it would otherwise sit in the header's
-  // count for whatever runs next.
-  await (await worker()).evaluate(() => chrome.storage.local.set({ "walkd:dead": [] }));
 });
 
 // 8762: a port this suite never serves on, so it is a port no daemon has ever

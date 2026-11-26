@@ -434,6 +434,9 @@ p.refused{color:var(--issue)}
 /* ---------- nothing to walk ---------- */
 .nothing{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
 .empty{margin:14px 0;font-size:var(--t-line);color:var(--muted)}
+/* A closed walk's last words, under its closed line: the agent's, like the brief. */
+.summary{margin:-8px 0 14px;font-size:var(--t-line);line-height:1.45;color:var(--ink);white-space:pre-line}
+.choices{margin:6px 0 0;padding-left:18px}
 
 /* ---------- the two pulses, and nothing else ---------- */
 /* Still two: a dot that breathes in opacity and a kerb that breathes in colour.

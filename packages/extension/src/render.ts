@@ -151,6 +151,13 @@ export function itemState(item: Item, verdicts: Verdict[], refused = false, clea
 export type RenderOpts = {
   drafts: Map<string, string>;
   refused?: Set<string>;
+  /**
+   * The daemon has already said this walk is closed — a dead letter's refusal
+   * reads `walk <id> is closed` — and the close frame has not reached the
+   * pane yet. `walk.closedAt` is what decides when it is there; this is only
+   * the fallback for the gap (`refusalsFor`).
+   */
+  walkClosed?: boolean;
   confirming?: Set<string>;
   ticks?: Map<string, boolean[]>;
   /** "now" for elapsed-time lines and the ledge's drain bars; tests pin it. */
@@ -749,7 +756,49 @@ export function renderEmpty(): string {
   return `<p class="nothing">${NOTHING_OPEN}</p>`;
 }
 
+/**
+ * The dead letters that belong to one walk, and whether one of them says the
+ * walk is closed.
+ *
+ * Scoped by walk because item ids are the agent's and two walks can both have
+ * an `a`: a refusal on a closed walk must not put the retry line on the new
+ * walk's card of the same name. The closed reading is the fallback for a close
+ * frame that has not landed yet, so it only counts a refusal made after this
+ * walk was opened — a walk id can come back as a new walk.
+ */
+export function refusalsFor(walk: { id: string; openedAt?: string }, refused: { walk?: string; itemId: string; error: string; at?: string }[]): { items: Set<string>; closed: boolean } {
+  const mine = refused.filter(r => r.walk === undefined || r.walk === walk.id);
+  const opened = walk.openedAt ? Date.parse(walk.openedAt) : NaN;
+  const closed = mine.some(r => r.walk === walk.id && /\bis closed\b/.test(r.error)
+    && (!r.at || !Number.isFinite(opened) || !(Date.parse(r.at) < opened)));
+  return { items: new Set(mine.map(r => r.itemId)), closed };
+}
+
+/**
+ * Open walks before closed ones, each half in the order it came. A closed walk
+ * stays on the pane (sw.ts `dropView`), and it was opened first, so without
+ * this it sat above the walk that replaced it.
+ */
+export function orderWalks<T extends { walk: { closedAt?: string } }>(views: T[]): T[] {
+  return [...views.filter(v => !v.walk.closedAt), ...views.filter(v => v.walk.closedAt)];
+}
+
+/**
+ * A closed walk takes no verdicts: the daemon refuses every one, Undo and
+ * Dismiss included (walkd `store.ts` `assertOpen`). So its cards are words
+ * only — the title, what the agent wrote, the answers it gave — and nothing on
+ * them can be pressed. A verdict the daemon refused because of the close never
+ * happened, so its optimistic copy is dropped; one still in the queue is left,
+ * because it may yet have landed before the close.
+ */
+function closedView(view: WalkView, refused: Set<string> | undefined): WalkView {
+  if (!refused?.size) return view;
+  return { ...view, verdicts: view.verdicts.filter(v => !(v.seq < 1 && refused.has(v.itemId))) };
+}
+
 export function renderWalk(view: WalkView, opts: RenderOpts): string {
+  const closed = Boolean(view.walk.closedAt) || opts.walkClosed === true;
+  if (closed) { view = closedView(view, opts.refused); opts = { ...opts, refused: undefined }; }
   const w = esc(view.walk.id);
   // The brief is the agent's words, under the title, and it never moves:
   // groups below it are newest first, so it is the one place "read this
@@ -766,17 +815,26 @@ export function renderWalk(view: WalkView, opts: RenderOpts): string {
   // walk, the ledge is what was answered and not yet read, the shelf is the
   // record. A card answered mid-list leaves the list at once, so the card under
   // it slides up into its place and the pane does not have to chase it.
-  const onLedge = cards.filter(i => isOnLedge(i, view, opts.refused));
+  // On a closed walk there is no ledge: the ledge is the free-Undo strip, and a
+  // closed walk has no Undo to offer, so every answered card is on the shelf.
+  const finished = (i: Item) => closed
+    ? ["answered", "withdrawn"].includes(itemState(i, view.verdicts, false, view.cleared?.[i.id] ?? 0))
+    : isDone(i, view, opts.refused);
+  const onLedge = closed ? [] : cards.filter(i => isOnLedge(i, view, opts.refused));
   const ledgeSet = new Set(onLedge.map(i => i.id));
-  const active = cards.filter(i => !isDone(i, view, opts.refused) && !ledgeSet.has(i.id));
+  const active = cards.filter(i => !finished(i) && !ledgeSet.has(i.id));
   // The shelf keeps the order things were finished in, oldest first.
-  const done = cards.filter(i => isDone(i, view, opts.refused))
+  const done = cards.filter(finished)
     .sort((a, b) => (lastAnswer(a, view.verdicts)?.seq ?? a.seq) - (lastAnswer(b, view.verdicts)?.seq ?? b.seq));
-  const groups = placeReplies(groupItems(active), rep.after).map(([g, items]) => `<section class="group" data-walk-id="${w}"><h2>${esc(g || "walk")}</h2>${items.map(i => renderItem(i, view, opts, "list", rep)).join("")}</section>`).join("");
+  const groups = placeReplies(groupItems(active), rep.after).map(([g, items]) => `<section class="group" data-walk-id="${w}"><h2>${esc(g || "walk")}</h2>${items.map(i => renderItem(i, view, opts, "list", rep, closed)).join("")}</section>`).join("");
   // The shelf's heading carries the count at the right of its own line; the
   // rule above it is the edge where the slabs stop and the record begins.
-  const shelf = done.length ? `<section class="group shelf" data-walk-id="${w}"><h2>Done<span class="count">${done.length}</span></h2>${done.map(i => renderItem(i, view, opts, "shelf", rep)).join("")}</section>` : "";
-  const empty = active.length ? "" : `<p class="empty">${view.walk.closedAt ? WALK_CLOSED : NOTHING_LEFT}</p>`;
+  const shelf = done.length ? `<section class="group shelf" data-walk-id="${w}"><h2>Done<span class="count">${done.length}</span></h2>${done.map(i => renderItem(i, view, opts, "shelf", rep, closed)).join("")}</section>` : "";
+  // A closed walk says so once, above its cards, with the agent's closing words
+  // under it; an open one with nothing left says so where its cards would be.
+  const summary = view.walk.summary ? `<p class="summary">${esc(view.walk.summary)}</p>` : "";
+  if (closed) return head + `<p class="empty">${WALK_CLOSED}</p>` + summary + groups + shelf;
+  const empty = active.length ? "" : `<p class="empty">${NOTHING_LEFT}</p>`;
   // Newest on top — the row you just made is the one your eye is looking for.
   // A verdict the daemon has not acknowledged yet has no seq (-1) and is the
   // newest thing there is, so it sorts above every numbered one.
@@ -790,8 +848,31 @@ export function renderWalk(view: WalkView, opts: RenderOpts): string {
   return head + groups + empty + shelf + ledge;
 }
 
-function renderItem(i: Item, view: WalkView, opts: RenderOpts, place: Place = "list", rep: Replies = replies(view.items, view.verdicts)) {
+/**
+ * An unanswered card on a closed walk: what it said, and nothing to press — no
+ * Go, no ticks, no options, no note box, no buttons. The page is still a link,
+ * because looking is not a verdict, and so is a secret's Copy.
+ */
+function closedCard(i: Item, isNew: boolean, answers: string): string {
+  const open = `<article class="item closed${isNew ? " unseen" : ""}" data-item="${esc(i.id)}"><h3>${esc(i.title)}</h3>`;
+  if (i.kind === "info") return `${open}<p class="body">${esc(i.body)}</p>${secretRows(i)}${answers}</article>`;
+  if (i.kind === "question") {
+    const list = `<ul class="choices">${i.options.map(o => `<li>${esc(o)}</li>`).join("")}</ul>`;
+    return `${open}${questionBody(i)}${list}${answers}</article>`;
+  }
+  const link = pageLink(i.url);
+  const url = link ? `<p class="url">${link}</p>` : "";
+  if (i.kind === "sequence") {
+    const steps = i.steps.map(s => `<li class="step"><span class="do">${esc(s.do)}</span> <span class="see">${esc(s.see)}</span></li>`).join("");
+    const pass = i.pass ? `<p class="pass">${esc(i.pass)}</p>` : "";
+    return `${open}${url}<ol class="steps">${steps}</ol>${pass}${secretRows(i)}${answers}</article>`;
+  }
+  return `${open}${url}<dl><dt>do</dt><dd>${esc(i.do)}</dd><dt>see</dt><dd>${esc(i.see)}</dd><dt>pass</dt><dd>${esc(i.pass)}</dd></dl>${secretRows(i)}${answers}</article>`;
+}
+
+function renderItem(i: Item, view: WalkView, opts: RenderOpts, place: Place = "list", rep: Replies = replies(view.items, view.verdicts), closed = false) {
   const st = itemState(i, view.verdicts, opts.refused?.has(i.id) ?? false, view.cleared?.[i.id] ?? 0);
+  if (closed && st !== "answered" && st !== "withdrawn") return closedCard(i, i.seq > view.lastSeenSeq, replyBlocks(rep.blocks.get(i.id) ?? []));
   const isNew = i.seq > view.lastSeenSeq;
   const mine = view.verdicts.filter(v => v.itemId === i.id);
   // Two different "last" verdicts, because they answer two different questions.
@@ -895,7 +976,9 @@ function renderItem(i: Item, view: WalkView, opts: RenderOpts, place: Place = "l
     // strip — a receipt, not the record — and the row leaves for the shelf a
     // grace window later, where the answer opens out with everything else.
     const record = onShelf ? answers : "";
-    return `${openTag}${mark}<p class="verdict">${word}${lead}${rest}</p>${undoBlock(i.id, opts.confirming?.has(i.id) ?? false, undoIsFree(last, view.walk), last.at, opts.now)}${record}${drain}</article>`;
+    // No Undo on a closed walk: the daemon would refuse it like any other verdict.
+    const undo = closed ? "" : undoBlock(i.id, opts.confirming?.has(i.id) ?? false, undoIsFree(last, view.walk), last.at, opts.now);
+    return `${openTag}${mark}<p class="verdict">${word}${lead}${rest}</p>${undo}${record}${drain}</article>`;
   }
   // The note box says what it is for; v3's pane mock has the words in the well.
   const note = `<textarea data-note="${esc(i.id)}" spellcheck="false" autocomplete="off" placeholder="${NOTE_PLACEHOLDER}">${esc(opts.drafts.get(i.id) ?? "")}</textarea>`;

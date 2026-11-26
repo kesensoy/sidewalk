@@ -154,7 +154,8 @@ export type SwState = {
   refused: RefusedVerdict[];
 };
 
-export type RefusedVerdict = { itemId: string; error: string };
+/** `walk` and `at` scope a refusal to the walk it was made on (render.ts `refusalsFor`); absent from an older worker. */
+export type RefusedVerdict = { itemId: string; error: string; walk?: string; at?: string };
 
 /** `current`: the item whose Go was pressed last and is still unanswered — the card the person is on. The owner: "blue should be for what you go'd to". */
 export type WalkView = {

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BY_HAND_LINK, BY_HAND_PANEL, BY_HAND_PLUGIN, BY_HAND_WALKD, PLUGIN_COMMAND, CONNECT_ASKING, CONNECT_FAILED, CONNECT_LABEL, CONNECT_REFUSED, CONNECT_STALE, INSTALL_COMMAND, RECEIPT_HOST, RECEIPT_PASTE, RECEIPT_WORD, RESTART_FAILED, RESTART_LABEL, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, NOTHING_LEFT, NOTHING_OPEN, SECRET_DOTS, STOP_COMMAND, TOKEN_COMMAND, UPDATE_ASKING, UPDATE_BY_BROWSER, UPDATE_FAILED, UPDATE_LABEL, UPDATE_NONE, UPDATE_THROTTLED, VERSION_MAY_NOT, STORE_NONE, WALK_CLOSED, applyChoices, connectSay, receiptSay, groupItems, itemState, needsText, needsTokenLine, questionSections, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, type Mending } from "./render.js";
+import { BY_HAND_LINK, BY_HAND_PANEL, BY_HAND_PLUGIN, BY_HAND_WALKD, PLUGIN_COMMAND, CONNECT_ASKING, CONNECT_FAILED, CONNECT_LABEL, CONNECT_REFUSED, CONNECT_STALE, INSTALL_COMMAND, RECEIPT_HOST, RECEIPT_PASTE, RECEIPT_WORD, RESTART_FAILED, RESTART_LABEL, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, NOTHING_LEFT, NOTHING_OPEN, SECRET_DOTS, STOP_COMMAND, TOKEN_COMMAND, UPDATE_ASKING, UPDATE_BY_BROWSER, UPDATE_FAILED, UPDATE_LABEL, UPDATE_NONE, UPDATE_THROTTLED, VERSION_MAY_NOT, STORE_NONE, WALK_CLOSED, applyChoices, connectSay, receiptSay, groupItems, itemState, needsText, needsTokenLine, questionSections, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, orderWalks, refusalsFor, type Mending } from "./render.js";
 import { noticeHalf } from "./version.js";
 import type { StoreAnswer } from "./store.js";
 import type { Item, Verdict } from "sidewalk-walkd/schema";
@@ -262,6 +262,92 @@ describe("render helpers", () => {
     const html = renderWalk({ walk: { id: "w", project: "p", title: "t", buildRef: "b", openedAt: "" }, items: [a], verdicts: [{ ...v("a", "blocked", 1), text: diag }], lastSeenSeq: 1 }, { drafts: new Map() });
     expect(html).toContain("Not ready here");
     expect(html).toContain("<code>expect failed: {&quot;kind&quot;:&quot;url&quot;}; seen: http://x/</code>");
+  });
+});
+
+describe("a closed walk", () => {
+  const walk = { id: "w", project: "p", title: "t", buildRef: "b", openedAt: "2026-11-25T00:00:00Z", delivered: 0 };
+  const seq: Item = { id: "s", seq: 2, kind: "sequence", owner: "g", title: "The lock", url: "http://x/", addedAt: "", steps: [{ do: "Press", see: "It" }], pass: "Held.", expect: [] };
+  const q: Item = { id: "q", seq: 3, kind: "question", owner: "g", title: "Names?", options: ["Solo", "Team"], eli5: "simple", addedAt: "" };
+  const info: Item = { id: "i", seq: 4, kind: "info", owner: "g", title: "Note", body: "Read me", addedAt: "" };
+  const controls = /data-go=|data-kind=|data-step=|data-undo|<textarea|type="radio"|type="checkbox"/;
+
+  it("keeps every unanswered card's words and takes every control off it, under one closed line and the summary", () => {
+    const view = { walk: { ...walk, closedAt: "2026-11-25T01:00:00Z", summary: "Shipped <it>, thanks." }, items: [look("a", 1), seq, q, info], verdicts: [v("a", "ask", 1)], lastSeenSeq: 4, current: "a" };
+    const html = renderWalk(view, { drafts: new Map([["a", "half"]]), ticks: new Map([["s", [true]]]) });
+    expect(html).not.toMatch(controls);
+    expect(html).not.toContain("Asked. Waiting for the agent.");
+    expect(html).not.toContain(" current");
+    expect(html.match(new RegExp(WALK_CLOSED, "g"))).toHaveLength(1);
+    expect(html).toContain('<p class="summary">Shipped &lt;it&gt;, thanks.</p>');
+    expect(html.indexOf(WALK_CLOSED)).toBeLessThan(html.indexOf('class="summary"'));
+    expect(html.indexOf('class="summary"')).toBeLessThan(html.indexOf('class="group"'));
+    for (const t of ["Ta", "The lock", "Press", "Held.", "Names?", "simple", "<li>Solo</li>", "Read me"]) expect(html).toContain(t);
+    expect(html).toContain('<a href="http://x/"');
+    expect(html).toContain("item closed");
+    expect(html).not.toContain(NOTHING_LEFT);
+  });
+  it("leaves out the summary line when the agent wrote none", () => {
+    const html = renderWalk({ walk: { ...walk, closedAt: "x" }, items: [look("a", 1)], verdicts: [], lastSeenSeq: 1 }, { drafts: new Map() });
+    expect(html).toContain(WALK_CLOSED);
+    expect(html).not.toContain('class="summary"');
+  });
+  it("keeps answered cards' lines, on the shelf, without Undo — the daemon refuses an undo on a closed walk too", () => {
+    const items = [look("a", 1), look("b", 2)];
+    // a was handed to the agent (red Undo while open); b was not (green, on the ledge while open).
+    const verdicts = [v("a", "pass", 1), v("b", "issue", 2)];
+    const open = renderWalk({ walk: { ...walk, delivered: 1 }, items, verdicts, lastSeenSeq: 2 }, { drafts: new Map() });
+    expect(open).toContain('data-undo="a"');
+    expect(open).toContain('data-undo-now="b"');
+    expect(open).toContain('class="ledge"');
+    const closed = renderWalk({ walk: { ...walk, delivered: 1, closedAt: "x" }, items, verdicts, lastSeenSeq: 2 }, { drafts: new Map(), confirming: new Set(["a"]) });
+    expect(closed).not.toContain("data-undo");
+    expect(closed).not.toContain('class="ledge"');
+    expect(closed).toContain('<span class="count">2</span>');
+    expect(closed).toContain("item answered v-pass");
+    expect(closed).toContain("item answered v-issue");
+  });
+  it("shows a verdict the daemon refused because the walk closed as the closed card, never the retry line", () => {
+    // The optimistic copy the pane pushed (seq -1) and the dead letter for it.
+    const view = { walk: { ...walk, closedAt: "x" }, items: [look("a", 1)], verdicts: [v("a", "pass-note", -1)], lastSeenSeq: 1 };
+    const html = renderWalk(view, { drafts: new Map(), refused: new Set(["a"]) });
+    expect(html).not.toContain("Refused by the walk server");
+    expect(html).not.toContain('class="verdict"');
+    expect(html).not.toMatch(controls);
+    expect(html).toContain("item closed");
+    expect(html).toContain(WALK_CLOSED);
+  });
+  it("reads the walk as closed off the refusal when the close frame is not in yet", () => {
+    const refused = [{ walk: "w", itemId: "a", error: 'walkd 400: {"error":"walk w is closed"}', at: "2026-11-25T02:00:00Z" }];
+    const r = refusalsFor(walk, refused);
+    expect(r.closed).toBe(true);
+    const html = renderWalk({ walk, items: [look("a", 1)], verdicts: [v("a", "pass", -1)], lastSeenSeq: 1 }, { drafts: new Map(), refused: r.items, walkClosed: r.closed });
+    expect(html).not.toContain("Refused by the walk server");
+    expect(html).not.toMatch(controls);
+    expect(html).toContain(WALK_CLOSED);
+    // Any other refusal is still the retry line, and a closed-walk refusal from
+    // before this walk was opened (the id came back as a new walk) is not this walk's.
+    expect(refusalsFor(walk, [{ ...refused[0], error: 'walkd 400: {"error":"unknown item a"}' }]).closed).toBe(false);
+    expect(refusalsFor(walk, [{ ...refused[0], at: "2026-11-24T00:00:00Z" }]).closed).toBe(false);
+  });
+  it("scopes refusals to their walk, so the new walk's card of the same id is not refused", () => {
+    const refused = [{ walk: "old", itemId: "a", error: 'walkd 400: {"error":"walk old is closed"}' }];
+    const r = refusalsFor(walk, refused);
+    expect(r.items.size).toBe(0);
+    expect(r.closed).toBe(false);
+    expect(refusalsFor({ id: "old" }, refused)).toEqual({ items: new Set(["a"]), closed: true });
+  });
+  it("puts open walks above closed ones and keeps each half's order", () => {
+    const mk = (id: string, closedAt?: string) => ({ walk: { id, ...(closedAt ? { closedAt } : {}) } });
+    expect(orderWalks([mk("c1", "x"), mk("o1"), mk("c2", "y"), mk("o2")]).map(x => x.walk.id)).toEqual(["o1", "o2", "c1", "c2"]);
+  });
+  it("leaves an open walk exactly as it was", () => {
+    const view = { walk, items: [look("a", 1), seq, q, info], verdicts: [], lastSeenSeq: 4 };
+    const html = renderWalk(view, { drafts: new Map() });
+    expect(html).not.toContain(WALK_CLOSED);
+    expect(html).not.toContain("item closed");
+    for (const c of ['data-go="a"', 'data-kind="pass"', 'data-step="0"', 'type="radio"', 'data-kind="dismiss"', "<textarea"]) expect(html).toContain(c);
+    expect(renderWalk(view, { drafts: new Map(), walkClosed: false })).toBe(html);
   });
 });
 

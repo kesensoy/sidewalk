@@ -84,6 +84,17 @@ describe("setMarkup on the pane's own markup", () => {
     expect(b.childNodes.length).toBe(a.childNodes.length);
   });
 
+  it("builds the same tree for a closed walk, and nothing on it can be pressed", () => {
+    const closed = renderWalk({ ...view, walk: { ...view.walk, closedAt: at, summary: "All done & <thanks>" } }, opts);
+    const el = viaMarkup(closed);
+    expect(el.innerHTML).toBe(viaInnerHtml(closed).innerHTML);
+    expect(el.querySelector(".summary")?.textContent).toBe("All done & <thanks>");
+    expect(el.querySelectorAll("p.empty")).toHaveLength(1);
+    // The only buttons left are the secret's Copy; the only link the pages'.
+    expect([...el.querySelectorAll("button")].every(b => b.hasAttribute("data-copy"))).toBe(true);
+    expect(el.querySelector("textarea, input, .refused, section.ledge")).toBeNull();
+  });
+
   it("is the same on every notice and both empties", () => {
     const versions = [
       renderVersionNotice("0.3.0", "0.2.0", 8760, { old: "walkd" }),
