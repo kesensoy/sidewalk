@@ -1075,6 +1075,31 @@ test("a walk the agent closes keeps its cards' words and takes their buttons awa
   expect(await countOf("w-refuse")).toBe(0);
 });
 
+test("a card on a new walk that reuses a closed walk's item id takes its own verdict", async () => {
+  // It happened: an agent closed a walk with `signin` unanswered and opened the
+  // next one with `signin` again. The pane found the press's walk by item id, in
+  // open order, so the Pass went to the closed walk and was refused, and the
+  // card on the open walk showed nothing.
+  const { site, panel } = await setup("w-reuse-1");
+  await addItems("w-reuse-1", [lookItem("a", { title: "First time round" })]);
+  await expect(panel.locator('section[data-walk-id="w-reuse-1"] [data-item="a"] button[data-kind="pass"]')).toBeVisible({ timeout: 10_000 });
+  expect((await post("/walks/w-reuse-1/close", { summary: "moving on" })).status).toBe(200);
+  await expect(panel.locator('section[data-walk-id="w-reuse-1"] [data-item="a"].closed')).toBeVisible({ timeout: 10_000 });
+
+  await openWalk("w-reuse-2");
+  await showWalk(panel, "w-reuse-2");
+  await addItems("w-reuse-2", [lookItem("a", { title: "Second time round" })]);
+  const card = '[data-walk-id="w-reuse-2"] [data-item="a"]';
+  await expect(panel.locator(`${card} button[data-kind="pass"]`)).toBeVisible({ timeout: 10_000 });
+
+  await clickInPanel(panel, site, `${card} button[data-kind="pass"]`);
+  await expect.poll(() => verdicts("w-reuse-2").then(v => v.filter(x => x.itemId === "a").map(x => x.kind)), { timeout: 10_000 }).toEqual(["pass"]);
+  expect(await countOf("w-reuse-1")).toBe(0);
+  await expect(panel.locator(`${card}.answered`)).toBeVisible({ timeout: 10_000 });
+  await expect(panel.locator(`${card} .refused`)).toHaveCount(0);
+  await expect(panel.locator('section[data-walk-id="w-reuse-1"] [data-item="a"].closed')).toBeVisible();
+});
+
 // 8762: a port this suite never serves on, so it is a port no daemon has ever
 // answered on in this profile — which is what a store install looks like.
 const NEVER_PORT = 8762;
