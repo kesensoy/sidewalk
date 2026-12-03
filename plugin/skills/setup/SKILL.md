@@ -30,9 +30,9 @@ Needs Node 22 or newer on this computer. Say what you would run and what it
 does, then wait:
 
 > I would add the sidewalk server to Claude Code with
-> `claude mcp add --scope user sidewalk -- npx -y sidewalk-mcp@1.2.2`.
+> `claude mcp add --scope user sidewalk -- npx -y sidewalk-mcp@1.3.0`.
 > It adds one entry to your Claude Code servers, for your user. The next
-> session fetches sidewalk-mcp 1.2.2 from npm and runs it here; it talks only
+> session fetches sidewalk-mcp 1.3.0 from npm and runs it here; it talks only
 > to walkd, a small daemon it starts on 127.0.0.1:8760, which keeps walks
 > under your user folder. `claude mcp remove sidewalk --scope user` takes it
 > out again. Shall I run it, or will you?

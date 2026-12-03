@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.3.0 — 2026-12-02 — the rules moved to where they are read
+
+- **The server's instructions are the loop and nothing else.** Claude Code
+  shows an agent the first 4,096 characters of a server's instructions, and
+  sidewalk's had grown to 9,020, so more than half never arrived. They are
+  1,766 now, and the build fails if they pass 2,048. What a card needs is in
+  the `walk_add_items` description and in help text on each field, which load
+  in full when the agent first reaches for the tool.
+- **A card that cannot work is refused, with the way to fix it.** A sequence
+  step that sends the person to another page than the card's own is refused,
+  and so is a key the kind does not have. An info that asks for something, a
+  reply that only holds an ask, and a brief that points at a card by its
+  position come back with a note. The checks run in the MCP server, so they
+  work against a daemon from 1.2.
+- **Results say what to do next.** Nobody watching, an ask still owed, an
+  undo, a blocked card: each comes back with one line. An empty `walk_wait`
+  with no card open returns at once and says to stop waiting.
+- **The walk-author skill is a guide, not a copy.** It carries pairs of a bad
+  card and a good one, and a test holds the checks to them.
+- **A closed walk takes no answers.** Its cards keep their words and lose
+  their controls, the walk says it is closed and shows the agent's closing
+  words, and open walks sit above closed ones. An answer could be offered on
+  a closed walk and then refused with an invitation to try again.
+- **A press goes to the walk it was pressed in.** Two walks with a card of
+  the same id shared one answer path, one note and one set of ticks, so a
+  press on the open walk's card could go to the closed one.
+- **The version notice is quiet about a patch.** A difference in the last
+  number alone shows nothing. When the panel is the older half, it asks the
+  store before offering *Update the panel*, and says so plainly when the
+  store has nothing newer yet.
+
 ## 1.2.2 — 2026-11-07 — a plugin edition that asks first
 
 - **A directory edition of the plugin, with no server in it.** Anthropic's
