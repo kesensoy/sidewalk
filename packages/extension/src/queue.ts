@@ -98,10 +98,12 @@ export class VerdictQueue {
    * answer again; the moment the human does, the refusal is spent — leaving it
    * would keep asking them for an answer they have already given twice.
    */
-  clearDead(itemId: string): Promise<void> {
+  clearDead(walk: string, itemId: string): Promise<void> {
     const done = this.chain.then(async () => {
       const dead = await this.dead();
-      const left = dead.filter(d => d.verdict.itemId !== itemId);
+      // By walk as well as item: item ids are the agent's, and two walks can both
+      // have an `a`. Answering one must not spend the other's refusal.
+      const left = dead.filter(d => !(d.walk === walk && d.verdict.itemId === itemId));
       if (left.length !== dead.length) await this.storage.set(DEAD_KEY, left);
     });
     this.chain = done.then(() => {}, () => {});

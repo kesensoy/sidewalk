@@ -287,6 +287,19 @@ describe("a closed walk", () => {
     expect(html).toContain("item closed");
     expect(html).not.toContain(NOTHING_LEFT);
   });
+  it("keeps a note the person was typing as plain text they can copy, and nothing for an empty one", () => {
+    const closed = { ...walk, closedAt: "x" };
+    const html = renderWalk({ walk: closed, items: [look("a", 1), seq, q, info, look("e", 5)], verdicts: [], lastSeenSeq: 5 },
+      { drafts: new Map([["a", "the seam <b>is</b> open\nsecond line"], ["s", "on the lock"], ["q", "neither"], ["i", "noted"], ["e", "   "]]) });
+    expect(html).not.toMatch(controls);
+    expect(html).toContain('<p class="draft">the seam &lt;b&gt;is&lt;/b&gt; open\nsecond line</p>');
+    for (const t of ["on the lock", "neither", "noted"]) expect(html).toContain(`<p class="draft">${t}</p>`);
+    expect(html.match(/class="draft"/g)).toHaveLength(4);
+    // Under the card's own words, inside its card.
+    const card = html.slice(html.indexOf('data-item="a"'));
+    expect(card.indexOf("<dl>")).toBeLessThan(card.indexOf('class="draft"'));
+    expect(card.indexOf('class="draft"')).toBeLessThan(card.indexOf("</article>"));
+  });
   it("leaves out the summary line when the agent wrote none", () => {
     const html = renderWalk({ walk: { ...walk, closedAt: "x" }, items: [look("a", 1)], verdicts: [], lastSeenSeq: 1 }, { drafts: new Map() });
     expect(html).toContain(WALK_CLOSED);
@@ -379,19 +392,32 @@ describe("a verdict the daemon refused", () => {
 
 describe("state that must survive a repaint", () => {
   it("re-applies the chosen option", () => {
-    document.body.innerHTML = `<input type="radio" name="opt-q1" value="A"><input type="radio" name="opt-q1" value="B">`;
-    applyChoices(document, { options: new Map([["q1", "B"]]) });
+    document.body.innerHTML = `<section data-walk-id="w"><input type="radio" name="opt-q1" data-opt="q1" value="A"><input type="radio" name="opt-q1" data-opt="q1" value="B"></section>`;
+    applyChoices(document, { options: new Map([["w", new Map([["q1", "B"]])]]) });
     const [a, b] = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
     expect([a.checked, b.checked]).toEqual([false, true]);
   });
+  it("keeps two walks' picks apart when their questions share an id", () => {
+    const walk = { id: "w1", project: "p", title: "t", buildRef: "b", openedAt: "" };
+    const q: Item = { id: "q", seq: 1, kind: "question", owner: "g", title: "Tier", options: ["A", "B"], addedAt: "" } as Item;
+    document.body.innerHTML =
+      renderWalk({ walk, items: [q], verdicts: [], lastSeenSeq: 1 }, { drafts: new Map() }) +
+      renderWalk({ walk: { ...walk, id: "w2" }, items: [q], verdicts: [], lastSeenSeq: 1 }, { drafts: new Map() });
+    applyChoices(document, { options: new Map([["w1", new Map([["q", "A"]])], ["w2", new Map([["q", "B"]])]]) });
+    const picked = (w: string) => [...document.querySelectorAll<HTMLInputElement>(`section[data-walk-id="${w}"] input[type="radio"]`)].find(r => r.checked)?.value;
+    // One radio group per card: picking on one walk's card does not unpick the other's.
+    expect([picked("w1"), picked("w2")]).toEqual(["A", "B"]);
+  });
   it("puts the cursor back in the note it was in", () => {
-    document.body.innerHTML = `<textarea data-note="a">hello</textarea><textarea data-note="b"></textarea>`;
-    const ta = document.querySelector<HTMLTextAreaElement>('[data-note="a"]')!;
+    const two = `<section data-walk-id="w1"><textarea data-note="a">hello</textarea></section><section data-walk-id="w2"><textarea data-note="a">hello</textarea><textarea data-note="b"></textarea></section>`;
+    document.body.innerHTML = two;
+    const ta = document.querySelector<HTMLTextAreaElement>('[data-walk-id="w2"] [data-note="a"]')!;
     ta.focus(); ta.setSelectionRange(2, 4);
     const snap = snapshotFocus(document);
-    document.body.innerHTML = `<textarea data-note="a">hello</textarea><textarea data-note="b"></textarea>`;
+    expect(snap?.walk).toBe("w2");
+    document.body.innerHTML = two;
     restoreFocus(document, snap);
-    const next = document.querySelector<HTMLTextAreaElement>('[data-note="a"]')!;
+    const next = document.querySelector<HTMLTextAreaElement>('[data-walk-id="w2"] [data-note="a"]')!;
     expect(document.activeElement).toBe(next);
     expect([next.selectionStart, next.selectionEnd]).toEqual([2, 4]);
   });
@@ -852,9 +878,19 @@ describe("a verdict button that needs words says so by being dead", () => {
 
   const paint = (drafts: Map<string, string>, options: Map<string, string>) => {
     document.body.innerHTML = renderWalk({ walk, items: [look("a", 1), q], verdicts: [], lastSeenSeq: 2 }, { drafts });
-    syncVerdictButtons(document, drafts, { options });
+    syncVerdictButtons(document, new Map([["w", drafts]]), { options: new Map([["w", options]]) });
     return (kind: string, id: string) => document.querySelector<HTMLButtonElement>(`button[data-kind="${kind}"][data-for="${id}"]`)!.disabled;
   };
+
+  it("reads each walk's own draft when two walks share an item id", () => {
+    const other = { ...walk, id: "w2" };
+    document.body.innerHTML =
+      renderWalk({ walk, items: [look("a", 1)], verdicts: [], lastSeenSeq: 1 }, { drafts: new Map() }) +
+      renderWalk({ walk: other, items: [look("a", 1)], verdicts: [], lastSeenSeq: 1 }, { drafts: new Map() });
+    syncVerdictButtons(document, new Map([["w2", new Map([["a", "words on the second walk"]])]]), { options: new Map() });
+    const issue = (w: string) => document.querySelector<HTMLButtonElement>(`section[data-walk-id="${w}"] button[data-kind="issue"][data-for="a"]`)!.disabled;
+    expect([issue("w"), issue("w2")]).toEqual([true, false]);
+  });
 
   it("kills Issue, Pass + note and Ask until there are words", () => {
     let dead = paint(new Map(), new Map());

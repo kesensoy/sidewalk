@@ -89,10 +89,19 @@ describe("VerdictQueue", () => {
     await q.enqueue("w", { ...draft("n2"), itemId: "b" });
     await q.flush();
     expect((await q.dead()).map(d => d.verdict.itemId)).toEqual(["a", "b"]);
-    await q.clearDead("a");
+    await q.clearDead("w", "a");
     expect((await q.dead()).map(d => d.verdict.itemId)).toEqual(["b"]);
-    await q.clearDead("nobody");
+    await q.clearDead("w", "nobody");
     expect((await q.dead()).length).toBe(1);
+  });
+
+  it("forgets only the answered walk's dead letter when two walks share an item id", async () => {
+    const st = mem(); const q = new VerdictQueue(st, async () => { throw new DaemonReject(400, "walkd 400"); });
+    await q.enqueue("w1", { ...draft("n1"), itemId: "a" });
+    await q.enqueue("w2", { ...draft("n2"), itemId: "a" });
+    await q.flush();
+    await q.clearDead("w2", "a");
+    expect((await q.dead()).map(d => [d.walk, d.verdict.itemId])).toEqual([["w1", "a"]]);
   });
 
   it("enriches a queued entry in place by nonce, and ignores one already sent", async () => {

@@ -437,6 +437,8 @@ p.refused{color:var(--issue)}
 /* A closed walk's last words, under its closed line: the agent's, like the brief. */
 .summary{margin:-8px 0 14px;font-size:var(--t-line);line-height:1.45;color:var(--ink);white-space:pre-line}
 .choices{margin:6px 0 0;padding-left:18px}
+/* A note the person was typing when the walk closed: their words, kept as text to copy. */
+.item.closed .draft{margin:8px 0 0;font-size:var(--t-line);line-height:1.45;color:var(--muted);white-space:pre-wrap;user-select:text}
 
 /* ---------- the two pulses, and nothing else ---------- */
 /* Still two: a dot that breathes in opacity and a kerb that breathes in colour.

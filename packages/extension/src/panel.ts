@@ -1,6 +1,6 @@
 import type { ConnectAnswer, GoResult, SwState, SwToPanel, PanelToSw, TokenAnswer, TokenCheck, VerdictDraft } from "./protocol.js";
 import { NO_ACCESS_SAID, badSelectorLine } from "./expect.js";
-import { COPIED_LABEL, COPIED_NOTE, COPY_LABEL, SECRET_DOTS, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, applyChoices, drainPercent, needsText, orderWalks, refusalsFor, needsTokenLine, receiptSay, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, type Choices, type Connecting, type Mending } from "./render.js";
+import { COPIED_LABEL, COPIED_NOTE, COPY_LABEL, SECRET_DOTS, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, applyChoices, drainPercent, needsText, orderWalks, refusalsFor, needsTokenLine, receiptSay, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, forWalk, inWalk, walkOf, type Choices, type Connecting, type Mending, type PerWalk } from "./render.js";
 import { type Area, type Stopped, ASK_TIMEOUT_MS, NATIVE_PERMISSION, armConnect, askHost, askStop, canAskHere, freshRuntime, takeArmed } from "./native.js";
 import { noticeHalf } from "./version.js";
 import { StoreCheck, updateStatus } from "./store.js";
@@ -9,19 +9,24 @@ import { DEFAULT_SCALE, DEFAULT_SHOTS, SCALES, UI_KEY, applyScale, nextScale, sh
 import { DEFAULT_PORT, TOKEN_KEY, parseToken } from "./port.js";
 
 const send = <T>(m: PanelToSw): Promise<T> => chrome.runtime.sendMessage(m);
-const drafts = new Map<string, string>();
+// Everything below is kept by walk, then by item (`render.ts` `PerWalk`): item
+// ids are the agent's, and a closed walk's `a` is still on the pane beside the
+// open walk's `a`. Which walk a press is about is read off the pressed card's
+// place on the pane (`walkOf`), never looked up by item id.
+const drafts: PerWalk<string> = new Map();
 // What the human has picked but not yet submitted. A repaint rebuilds the DOM,
 // so these outlive it and are put back on the fresh cards.
 const choices: Choices = { options: new Map() };
-// A sequence's ticked steps, by item id, until its verdict goes. Same reason
-// as `choices`: a repaint must not un-tick a step mid-path.
-const ticks = new Map<string, boolean[]>();
+// A sequence's ticked steps, until its verdict goes. Same reason as `choices`:
+// a repaint must not un-tick a step mid-path.
+const ticks: PerWalk<boolean[]> = new Map();
 // Items whose Undo has been pressed once and is waiting for the second press.
 // Panel-local: an unconfirmed Undo is not a fact the walk should carry.
-const confirming = new Set<string>();
+const confirming = new Map<string, Set<string>>();
+const confirmingIn = (walk: string) => { let s = confirming.get(walk); if (!s) { s = new Set(); confirming.set(walk, s); } return s; };
 // The long-held warning carries an elapsed time; while a confirm is open the
 // pane repaints once a minute so that number does not go stale.
-setInterval(() => { if (confirming.size) paint(); }, 60_000);
+setInterval(() => { if ([...confirming.values()].some(s => s.size)) paint(); }, 60_000);
 let state: SwState = { connected: false, walks: [], queued: 0, dead: 0, refused: [] };
 
 // The service worker sleeps after ~30 s idle, which would stall the SSE stream
@@ -745,7 +750,8 @@ function paint() {
       // Each walk's own refusals: item ids are the agent's, and a closed walk's
       // `a` is not the open walk's `a`.
       const r = refusalsFor(w.walk, state.refused ?? []);
-      return renderWalk(w, { drafts, refused: r.items, walkClosed: r.closed, confirming, ticks, now: Date.now(), graceMs: state.graceMs });
+      const id = w.walk.id;
+      return renderWalk(w, { drafts: inWalk(drafts, id), refused: r.items, walkClosed: r.closed, confirming: confirming.get(id) ?? new Set(), ticks: inWalk(ticks, id), now: Date.now(), graceMs: state.graceMs });
     }).join("") || empty);
   // The pane's own version is the manifest's. chrome.runtime.getManifest is
   // WebExtension-standard (Firefox has it), not Chrome-only.
@@ -815,7 +821,9 @@ document.addEventListener("input", e => {
   // browser — Save is a button from the first character.
   if (t.id === "token") { syncTokenSave(); return; }
   if (!t.dataset.note) return;
-  drafts.set(t.dataset.note, t.value);
+  const walk = walkOf(t);
+  if (walk === undefined) return;
+  forWalk(drafts, walk).set(t.dataset.note, t.value);
   syncVerdictButtons(document, drafts, choices);
 });
 
@@ -828,11 +836,14 @@ document.addEventListener("keydown", e => {
 document.addEventListener("change", e => {
   const t = e.target as HTMLInputElement;
   if (t.id === "token") { void saveToken(); return; }
-  if (t.type === "radio" && t.name.startsWith("opt-")) choices.options.set(t.name.slice(4), t.value);
+  const walk = walkOf(t);
+  if (walk === undefined) return;
+  if (t.type === "radio" && t.dataset.opt !== undefined) forWalk(choices.options, walk).set(t.dataset.opt, t.value);
   if (t.type === "checkbox" && t.dataset.step !== undefined && t.dataset.for) {
-    const arr = ticks.get(t.dataset.for) ?? [];
+    const mine = forWalk(ticks, walk);
+    const arr = mine.get(t.dataset.for) ?? [];
     arr[Number(t.dataset.step)] = t.checked;
-    ticks.set(t.dataset.for, arr);
+    mine.set(t.dataset.for, arr);
   }
   syncVerdictButtons(document, drafts, choices);
 });
@@ -854,7 +865,10 @@ const COPIED_MS = 2000;
 async function copySecret(b: HTMLButtonElement) {
   const id = b.dataset.copy!;
   const n = Number(b.dataset.secret);
-  const item = state.walks.flatMap(w => w.items).find(i => i.id === id) as { secrets?: { value?: string }[] } | undefined;
+  // The walk the row is painted in, then the item in that walk: two walks can
+  // both have an `a`, with different secrets behind the same label.
+  const walk = walkOf(b);
+  const item = state.walks.find(w => w.walk.id === walk)?.items.find(i => i.id === id) as { secrets?: { value?: string }[] } | undefined;
   const value = item?.secrets?.[n]?.value;
   // A daemon that restarted has the labels off disk and no values: the button
   // is there but there is nothing behind it, and a "Copied" that copied
@@ -922,12 +936,14 @@ document.addEventListener("click", async e => {
   // A command in a note: public text, copied from the attribute it is in.
   if (b.dataset.copyText !== undefined) { await putOnClipboard(b, b.dataset.copyText); return; }
   if (b.dataset.copy !== undefined) { await copySecret(b); return; }
-  const undoId = b.dataset.undo ?? b.dataset.undoConfirm ?? b.dataset.undoCancel ?? b.dataset.undoNow;
-  const view = state.walks.find(w => w.items.some(i => i.id === (b.dataset.go ?? b.dataset.for ?? undoId)));
-  const walk = view?.walk.id;
-  if (!walk || !view) return;
-  if (b.dataset.undo) { confirming.add(b.dataset.undo); paint(); return; }
-  if (b.dataset.undoCancel) { confirming.delete(b.dataset.undoCancel); paint(); return; }
+  // Which walk: the one the pressed card is painted in. Never the first walk
+  // that has an item by this id — a closed walk keeps its cards on the pane, and
+  // the walk that replaced it can reuse every id it had.
+  const walk = walkOf(b);
+  const view = walk === undefined ? undefined : state.walks.find(w => w.walk.id === walk);
+  if (walk === undefined || !view) return;
+  if (b.dataset.undo) { confirmingIn(walk).add(b.dataset.undo); paint(); return; }
+  if (b.dataset.undoCancel) { confirmingIn(walk).delete(b.dataset.undoCancel); paint(); return; }
   // Two ways in, one verdict out: the free Undo (the agent has not read the
   // answer; one click) and the confirmed one (it has; the agent is told to
   // unwind). Which one a card shows is the renderer's call, from `delivered`.
@@ -935,15 +951,15 @@ document.addEventListener("click", async e => {
   if (taking) {
     const id = taking;
     const taken = [...view.verdicts].reverse().find(v => v.itemId === id && v.kind !== "blocked" && v.kind !== "undo");
-    confirming.delete(id);
+    confirmingIn(walk).delete(id);
     // Everything this pane remembers is settled before the worker is told,
     // because telling it paints: `submit` broadcasts while this await is still
     // running, and the repaint reads these maps. Their words, their option and
     // their ticks come back onto the card: a take-back is a correction, not a
     // restart.
-    if (taken?.text) drafts.set(id, taken.text); else drafts.delete(id);
-    if (taken?.option) choices.options.set(id, taken.option);
-    if (taken?.steps) ticks.set(id, [...taken.steps]);
+    if (taken?.text) forWalk(drafts, walk).set(id, taken.text); else inWalk(drafts, walk).delete(id);
+    if (taken?.option) forWalk(choices.options, walk).set(id, taken.option);
+    if (taken?.steps) forWalk(ticks, walk).set(id, [...taken.steps]);
     await send({ t: "panel:submit", walk, verdict: { itemId: id, kind: "undo", text: "", option: taken?.option, steps: taken?.steps } });
     return;
   }
@@ -954,11 +970,11 @@ document.addEventListener("click", async e => {
   }
   const id = b.dataset.for!;
   const kind = b.dataset.kind as VerdictDraft["kind"];
-  const option = choices.options.get(id);
+  const option = inWalk(choices.options, walk).get(id);
   if (kind === "decision" && !option) return;
   // Verbatim but for the trailing newline (the repo's rule); the emptiness test
   // ignores whitespace, so a box of spaces does not pass for a finding.
-  const text = (drafts.get(id) ?? "").replace(/\n$/, "");
+  const text = (inWalk(drafts, walk).get(id) ?? "").replace(/\n$/, "");
   if (needsText(kind, option) && !text.trim()) return;
   // Cleared before the worker is told, for the same reason as the undo above:
   // the repaint the submit sets off happens during this await. An `ask` leaves
@@ -968,10 +984,10 @@ document.addEventListener("click", async e => {
   // A sequence's verdict carries one flag per step, in step order, whatever
   // was ticked — a sparse map entry becomes a full list here.
   const item = view.items.find(i => i.id === id);
-  const steps = item?.kind === "sequence" ? item.steps.map((_, n) => Boolean(ticks.get(id)?.[n])) : undefined;
-  drafts.delete(id);
-  choices.options.delete(id);
-  ticks.delete(id);
+  const steps = item?.kind === "sequence" ? item.steps.map((_, n) => Boolean(inWalk(ticks, walk).get(id)?.[n])) : undefined;
+  inWalk(drafts, walk).delete(id);
+  inWalk(choices.options, walk).delete(id);
+  inWalk(ticks, walk).delete(id);
   // Nothing scrolls. An Ask leaves the card open where it is; every other
   // verdict takes it out of the list and onto the ledge, so what was under it
   // slides up into its place and the person is left where they were standing.

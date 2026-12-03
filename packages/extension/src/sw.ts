@@ -875,7 +875,8 @@ async function submit(walk: string, draft: Omit<VerdictInput, "nonce" | "context
   };
   // Answering an item clears whatever the daemon refused for it before: the
   // card stops asking, and the header's count comes down with it.
-  await queue.clearDead(draft.itemId);
+  // This walk's only: another walk's `a` is another card, and its refusal stands.
+  await queue.clearDead(walk, draft.itemId);
   await queue.enqueue(walk, { ...draft, nonce, context });
   // The in-memory copy the panel paints never carries the JPEG.
   const view = views.get(walk);

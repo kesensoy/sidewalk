@@ -853,26 +853,30 @@ export function renderWalk(view: WalkView, opts: RenderOpts): string {
  * Go, no ticks, no options, no note box, no buttons. The page is still a link,
  * because looking is not a verdict, and so is a secret's Copy.
  */
-function closedCard(i: Item, isNew: boolean, answers: string): string {
+function closedCard(i: Item, isNew: boolean, answers: string, draft = ""): string {
   const open = `<article class="item closed${isNew ? " unseen" : ""}" data-item="${esc(i.id)}"><h3>${esc(i.title)}</h3>`;
-  if (i.kind === "info") return `${open}<p class="body">${esc(i.body)}</p>${secretRows(i)}${answers}</article>`;
+  // What the person was typing when the walk closed. The note box is gone with
+  // the buttons, and the words would have gone with it; as plain text they can
+  // still be selected and copied somewhere else.
+  const left = draft.trim() ? `<p class="draft">${esc(draft)}</p>` : "";
+  if (i.kind === "info") return `${open}<p class="body">${esc(i.body)}</p>${left}${secretRows(i)}${answers}</article>`;
   if (i.kind === "question") {
     const list = `<ul class="choices">${i.options.map(o => `<li>${esc(o)}</li>`).join("")}</ul>`;
-    return `${open}${questionBody(i)}${list}${answers}</article>`;
+    return `${open}${questionBody(i)}${list}${left}${answers}</article>`;
   }
   const link = pageLink(i.url);
   const url = link ? `<p class="url">${link}</p>` : "";
   if (i.kind === "sequence") {
     const steps = i.steps.map(s => `<li class="step"><span class="do">${esc(s.do)}</span> <span class="see">${esc(s.see)}</span></li>`).join("");
     const pass = i.pass ? `<p class="pass">${esc(i.pass)}</p>` : "";
-    return `${open}${url}<ol class="steps">${steps}</ol>${pass}${secretRows(i)}${answers}</article>`;
+    return `${open}${url}<ol class="steps">${steps}</ol>${pass}${left}${secretRows(i)}${answers}</article>`;
   }
-  return `${open}${url}<dl><dt>do</dt><dd>${esc(i.do)}</dd><dt>see</dt><dd>${esc(i.see)}</dd><dt>pass</dt><dd>${esc(i.pass)}</dd></dl>${secretRows(i)}${answers}</article>`;
+  return `${open}${url}<dl><dt>do</dt><dd>${esc(i.do)}</dd><dt>see</dt><dd>${esc(i.see)}</dd><dt>pass</dt><dd>${esc(i.pass)}</dd></dl>${left}${secretRows(i)}${answers}</article>`;
 }
 
 function renderItem(i: Item, view: WalkView, opts: RenderOpts, place: Place = "list", rep: Replies = replies(view.items, view.verdicts), closed = false) {
   const st = itemState(i, view.verdicts, opts.refused?.has(i.id) ?? false, view.cleared?.[i.id] ?? 0);
-  if (closed && st !== "answered" && st !== "withdrawn") return closedCard(i, i.seq > view.lastSeenSeq, replyBlocks(rep.blocks.get(i.id) ?? []));
+  if (closed && st !== "answered" && st !== "withdrawn") return closedCard(i, i.seq > view.lastSeenSeq, replyBlocks(rep.blocks.get(i.id) ?? []), opts.drafts.get(i.id));
   const isNew = i.seq > view.lastSeenSeq;
   const mine = view.verdicts.filter(v => v.itemId === i.id);
   // Two different "last" verdicts, because they answer two different questions.
@@ -1006,7 +1010,14 @@ function renderItem(i: Item, view: WalkView, opts: RenderOpts, place: Place = "l
     // An undone decision hands the card back with the answer that was undone
     // still picked: the human is correcting it, not starting from nothing.
     const picked = last?.kind === "undo" ? last.option : undefined;
-    const opts_ = i.options.map((o, n) => `<label><input type="radio" name="opt-${esc(i.id)}" value="${esc(o)}"${o === picked ? " checked" : ""}> ${esc(o)}${n === 0 ? ` <span class="tag">Recommended</span>` : ""}</label>`).join("") + `<label><input type="radio" name="opt-${esc(i.id)}" value="${OTHER}"> Other</label>`;
+    // The radio group's name carries the walk as well as the item: two walks can
+    // both have a `q`, and one name across the page would make them one group, so
+    // a pick on one card would take the pick off the other. `data-opt` is the
+    // item id the panel reads; the walk comes from the section around the card.
+    // Each half percent-encoded, so the `|` between them cannot be in either one.
+    const group = `opt-${esc(encodeURIComponent(view.walk.id))}|${esc(encodeURIComponent(i.id))}`;
+    const radio = (value: string, checked: boolean) => `<input type="radio" name="${group}" data-opt="${esc(i.id)}" value="${esc(value)}"${checked ? " checked" : ""}>`;
+    const opts_ = i.options.map((o, n) => `<label>${radio(o, o === picked)} ${esc(o)}${n === 0 ? ` <span class="tag">Recommended</span>` : ""}</label>`).join("") + `<label>${radio(OTHER, false)} Other</label>`;
     return `${open}${questionBody(i)}<div class="options">${opts_}</div>${note}${asked}<div class="verdicts"><button data-kind="decision" data-for="${esc(i.id)}">Submit</button><button data-kind="ask" data-for="${esc(i.id)}">Ask</button></div></article>`;
   }
   // The heading is for the human; the diagnostic under it stays exactly as the
@@ -1027,8 +1038,39 @@ function renderItem(i: Item, view: WalkView, opts: RenderOpts, place: Place = "l
   return `${open}${goRow(i)}<dl><dt>do</dt><dd>${esc(i.do)}</dd><dt>see</dt><dd>${esc(i.see)}</dd><dt>pass</dt><dd>${esc(i.pass)}</dd></dl>${secretRows(i)}${blocked}${note}${asked}${buttons}</article>`;
 }
 
-export type Choices = { options: Map<string, string> };
-export type FocusSnapshot = { note: string; start: number; end: number } | null;
+/**
+ * The pane's own memory of a card — a draft, a pick, the ticks, an open Undo
+ * confirm — by walk, then by item. Item ids are the agent's, and two walks can
+ * both have an `a`: a closed walk stays on the pane with its cards, and the walk
+ * that replaced it often reuses the ids. Keyed by item alone, the two cards
+ * shared one draft, and a press on one could be read as a press on the other.
+ */
+export type PerWalk<V> = Map<string, Map<string, V>>;
+
+/** One walk's half of a `PerWalk`, read-only: an empty map for a walk with nothing in it. */
+export function inWalk<V>(m: PerWalk<V>, walk: string): Map<string, V> {
+  return m.get(walk) ?? new Map<string, V>();
+}
+
+/** One walk's half of a `PerWalk`, to write into. */
+export function forWalk<V>(m: PerWalk<V>, walk: string): Map<string, V> {
+  let inner = m.get(walk);
+  if (!inner) { inner = new Map<string, V>(); m.set(walk, inner); }
+  return inner;
+}
+
+/**
+ * Which walk a control on the pane belongs to: the nearest ancestor that says.
+ * Every card is painted inside a section carrying `data-walk-id` — a group, the
+ * Done shelf, the ledge — so the card's own place on the pane is the answer, and
+ * an item id is never looked up across walks to find it.
+ */
+export function walkOf(el: Element | null | undefined): string | undefined {
+  return el?.closest("[data-walk-id]")?.getAttribute("data-walk-id") ?? undefined;
+}
+
+export type Choices = { options: PerWalk<string> };
+export type FocusSnapshot = { walk: string; note: string; start: number; end: number } | null;
 
 /**
  * Which verdicts are nothing without words in the note box. An Issue with no
@@ -1046,12 +1088,14 @@ export function needsText(kind: Verdict["kind"], option?: string): boolean {
  * A button that cannot do anything yet says so by being dead, and there is
  * nothing to hunt for to make it work.
  */
-export function syncVerdictButtons(root: ParentNode, drafts: Map<string, string>, c: Choices): void {
+export function syncVerdictButtons(root: ParentNode, drafts: PerWalk<string>, c: Choices): void {
   for (const b of root.querySelectorAll<HTMLButtonElement>("button[data-kind][data-for]")) {
+    const walk = walkOf(b);
     const id = b.dataset.for!;
     const kind = b.dataset.kind as Verdict["kind"];
-    const option = c.options.get(id);
-    b.disabled = (kind === "decision" && !option) || (needsText(kind, option) && !(drafts.get(id) ?? "").trim());
+    const option = walk === undefined ? undefined : inWalk(c.options, walk).get(id);
+    const draft = walk === undefined ? "" : inWalk(drafts, walk).get(id) ?? "";
+    b.disabled = (kind === "decision" && !option) || (needsText(kind, option) && !draft.trim());
   }
 }
 
@@ -1061,9 +1105,10 @@ export function syncVerdictButtons(root: ParentNode, drafts: Map<string, string>
  * the fresh DOM; an item the map says nothing about is left as rendered.
  */
 export function applyChoices(root: ParentNode, c: Choices): void {
-  for (const el of root.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
-    if (!el.name.startsWith("opt-")) continue;
-    const chosen = c.options.get(el.name.slice(4));
+  for (const el of root.querySelectorAll<HTMLInputElement>('input[type="radio"][data-opt]')) {
+    const walk = walkOf(el);
+    if (walk === undefined) continue;
+    const chosen = inWalk(c.options, walk).get(el.dataset.opt!);
     if (chosen !== undefined) el.checked = chosen === el.value;
   }
 }
@@ -1072,12 +1117,14 @@ export function applyChoices(root: ParentNode, c: Choices): void {
 export function snapshotFocus(doc: Document): FocusSnapshot {
   const el = doc.activeElement as HTMLTextAreaElement | null;
   if (!el || !el.dataset?.note) return null;
-  return { note: el.dataset.note, start: el.selectionStart ?? 0, end: el.selectionEnd ?? 0 };
+  const walk = walkOf(el);
+  if (walk === undefined) return null;
+  return { walk, note: el.dataset.note, start: el.selectionStart ?? 0, end: el.selectionEnd ?? 0 };
 }
 
 export function restoreFocus(doc: Document, snap: FocusSnapshot): void {
   if (!snap) return;
-  const el = [...doc.querySelectorAll<HTMLTextAreaElement>("textarea[data-note]")].find(t => t.dataset.note === snap.note);
+  const el = [...doc.querySelectorAll<HTMLTextAreaElement>("textarea[data-note]")].find(t => t.dataset.note === snap.note && walkOf(t) === snap.walk);
   if (!el) return;
   el.focus();
   try { el.setSelectionRange(snap.start, snap.end); } catch { /* a detached or read-only field */ }
