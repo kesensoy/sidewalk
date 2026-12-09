@@ -1,11 +1,26 @@
 # sidewalk.sh
 
 The one-page site. Static: `index.html`, `site.css`, `site.js` (the strip
-that shows one clip at a time, and the Copy button; without it the five
-clips stack), the mark, `stills/` (frame 0 of the hero clip, light and dark,
-painted under the gif while it loads), the Atkinson Hyperlegible files the
-extension already ships (OFL, `fonts/OFL.txt`). No build step, no analytics,
-no cookies, nothing fetched from a third party.
+that shows one clip at a time, the Copy buttons, and the hero's live pane;
+without it the five clips stack and the pane shows its first paint), the mark,
+`stills/` (frame 0 of the agent clip, light and dark; no page uses them since
+1.4), the Atkinson Hyperlegible files the extension already ships (OFL,
+`fonts/OFL.txt`). No analytics, no cookies, nothing fetched from a third
+party.
+
+## The pane's stylesheet
+
+The hero's pane is the side panel as built, so it wears the extension's own
+`packages/extension/src/panel.css`, scoped under `.pane`. `pane.css` is
+generated from it, never edited by hand:
+
+```bash
+node site/pane-css.mjs       # after any change to panel.css
+```
+
+`pane-css.test.ts` (in `npm test`) fails while `pane.css` and `panel.css`
+disagree. Where the pane sits on the page (its width, its height, its own
+scroll) is in `site.css`.
 
 ## The clips
 

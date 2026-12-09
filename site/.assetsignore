@@ -6,3 +6,5 @@ wrangler.jsonc
 .assetsignore
 install.test.ts
 vitest.config.ts
+pane-css.mjs
+pane-css.test.ts
