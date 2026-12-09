@@ -148,7 +148,16 @@ try {
    * screenshot gets. The ledge is pinned to the bottom and stays in every
    * frame whatever this does.
    */
-  const focus = async sel => { await pane.locator(sel).evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" })); await sleep(400); };
+  // Since 1.4 the band (#bar) is sticky, so a card scrolled flush to the top
+  // sits under it with its title hidden: stop the band's height (and a space)
+  // short of that.
+  const focus = async sel => {
+    await pane.locator(sel).evaluate(el => {
+      const band = document.getElementById("bar")?.getBoundingClientRect().height ?? 0;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - band - 8, behavior: "instant" });
+    });
+    await sleep(400);
+  };
   const top = async () => { await pane.evaluate(() => window.scrollTo(0, 0)); await sleep(400); };
   const bottom = async () => { await pane.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(400); };
 
