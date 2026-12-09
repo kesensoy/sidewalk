@@ -138,7 +138,8 @@ describe("render helpers", () => {
     // Newest on top, and the ledge is the last thing in the walk.
     expect([...ledge.matchAll(/data-item="(\w)"/g)].map(m => m[1])).toEqual(["d", "c", "b", "a"]);
     expect(html.indexOf('<section class="ledge"')).toBeGreaterThan(html.indexOf('class="group"'));
-    expect(html.trimEnd().endsWith("</section>")).toBe(true);
+    // Last inside the walk's own block, which closes right after it.
+    expect(html.trimEnd().endsWith("</section></div>")).toBe(true);
     // A verdict the daemon has not acknowledged (seq -1) is the newest there is.
     const local = renderWalk({ ...view, verdicts: [...view.verdicts, v("e", "pass", -1)] }, { drafts: new Map() });
     const order = local.slice(local.indexOf('<section class="ledge"'));
@@ -240,6 +241,52 @@ describe("render helpers", () => {
     const html = renderWalk({ walk: { id: "walk-b", project: "p", title: "t", buildRef: "b", openedAt: "" }, items: [look("a", 1, "lane:x")], verdicts: [], lastSeenSeq: 0 }, { drafts: new Map() });
     expect(html).toContain('<header data-walk-id="walk-b">');
     expect(html).toContain('<section class="group" data-walk-id="walk-b">');
+  });
+  it("wraps each walk in one block: header, groups, shelf, ledge, in that order, with the ids where they were", () => {
+    // v4 paints a closed walk on the band's ground, which needs an element per
+    // walk to paint. The block is a ground only: no `data-walk-id` of its own,
+    // and every section and the header still carry theirs.
+    const walk = { id: "w-open", project: "p", title: "t", buildRef: "b", openedAt: "", delivered: 1 };
+    const items = [look("a", 1, "g1"), look("b", 2, "g1"), look("c", 3, "g2")];
+    const html = renderWalk({ walk, items, verdicts: [v("a", "pass", 1), v("b", "issue", 2)], lastSeenSeq: 3 }, { drafts: new Map() });
+    expect(html.startsWith('<div class="walk"><header data-walk-id="w-open">')).toBe(true);
+    expect(html.endsWith("</div>")).toBe(true);
+    document.body.innerHTML = html;
+    const block = document.body.firstElementChild!;
+    expect(document.body.children).toHaveLength(1);
+    expect(block.className).toBe("walk");
+    expect(block.hasAttribute("data-walk-id")).toBe(false);
+    expect([...block.children].map(c => `${c.localName}.${c.className}`)).toEqual(["header.", "section.group", "section.group shelf", "section.ledge"]);
+    for (const c of block.children) expect(c.getAttribute("data-walk-id")).toBe("w-open");
+    // Every card in it still resolves to its walk off its own section.
+    for (const el of block.querySelectorAll("[data-item]")) expect(el.closest("[data-walk-id]")?.getAttribute("data-walk-id")).toBe("w-open");
+  });
+  it("paints a closed walk as a `walk closed` block: closed line, summary, then the shelf, nothing to press", () => {
+    const walk = { id: "w-shut", project: "p", title: "Shut", buildRef: "b", openedAt: "", closedAt: "x", summary: "All done." };
+    const items = [look("a", 1), look("b", 2), look("c", 3)];
+    const html = renderWalk({ walk, items, verdicts: [v("a", "pass", 1), v("b", "issue", 2)], lastSeenSeq: 3 }, { drafts: new Map() });
+    document.body.innerHTML = html;
+    const block = document.body.firstElementChild!;
+    expect(block.className).toBe("walk closed");
+    expect(block.hasAttribute("data-walk-id")).toBe(false);
+    expect([...block.children].map(c => `${c.localName}.${c.className}`)).toEqual(["header.", "p.empty", "p.summary", "section.group", "section.group shelf"]);
+    expect(block.querySelector("header + p.empty")?.textContent).toBe(WALK_CLOSED);
+    expect(block.querySelector("header + p.empty + p.summary")?.textContent).toBe("All done.");
+    // The answered cards are shelf rows with their marks; the unanswered one is a closed card.
+    expect([...block.querySelectorAll(".shelf .item.done .mark")].map(m => m.className)).toEqual(["mark mark-pass", "mark mark-issue"]);
+    expect(block.querySelector('[data-item="c"]')?.className).toBe("item closed");
+    expect(block.querySelector("button[data-kind], button[data-undo], button[data-undo-now], button[data-go], textarea")).toBeNull();
+    expect(block.querySelector(".ledge")).toBeNull();
+  });
+  it("keeps open walks before closed ones when two blocks are painted together", () => {
+    const open = { walk: { id: "w2", project: "p", title: "Open", buildRef: "b", openedAt: "" }, items: [look("a", 1)], verdicts: [], lastSeenSeq: 1 };
+    const shut = { walk: { id: "w1", project: "p", title: "Shut", buildRef: "b", openedAt: "", closedAt: "x" }, items: [look("a", 1)], verdicts: [v("a", "pass", 1)], lastSeenSeq: 1 };
+    document.body.innerHTML = orderWalks([shut, open]).map(w => renderWalk(w, { drafts: new Map() })).join("");
+    expect([...document.body.children].map(c => c.className)).toEqual(["walk", "walk closed"]);
+    // The same item id in two walks: each card sits in its own walk's block.
+    const cards = [...document.querySelectorAll('[data-item="a"]')];
+    expect(cards.map(c => c.closest("[data-walk-id]")?.getAttribute("data-walk-id"))).toEqual(["w2", "w1"]);
+    expect(cards.map(c => c.closest(".walk")?.className)).toEqual(["walk", "walk closed"]);
   });
   it("renders a question with options and Other, and an info card with Dismiss", () => {
     const q: Item = { id: "q", seq: 1, kind: "question", owner: "g", title: "Tier", eli5: "e", proposal: "p", why: "w", downsides: ["d1"], facts: "f", recommendation: "r", options: ["A", "B"], costIfWrong: "c", addedAt: "" };
@@ -580,11 +627,15 @@ describe("waiting on the agent: the kerb says it too", () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "panel.css"), "utf8");
     expect(css.indexOf(".item.current{")).toBeLessThan(css.indexOf(".item.waiting{"));
     expect(css.indexOf(".item.waiting{")).toBeLessThan(css.indexOf(".item.blocked{"));
-    // One rhythm for both kerbs, one for both dots, and all of it off when asked.
-    expect(css).toContain("--kerb-breath:var(--waiting)");
-    expect(css).toMatch(/\.item\.waiting\{[^}]*animation:kerb 3\.2s cubic-bezier\(\.45,0,\.55,1\) infinite alternate\}/);
-    expect(css).toMatch(/\.dot\.waiting\{[^}]*animation:breathe 2\.4s cubic-bezier\(\.45,0,\.55,1\) infinite alternate\}/);
-    expect(css).toContain("@media (prefers-reduced-motion: reduce){.dot.on,.dot.waiting,.item.current,.item.waiting{animation:none}}");
+    // v4: the kerb is its own element, painted the waiting yellow and breathing
+    // in opacity; the current kerb is still. The asked line's dot breathes on the
+    // same period and easing, and all of it is off when asked.
+    expect(css).toContain(".item.waiting{--kerb-colour:var(--waiting)}");
+    expect(css).toContain(".item.waiting::before{animation:breathe var(--dur-breath) var(--ease-in-out) infinite alternate}");
+    expect(css).toMatch(/\.item\.current\{[^}]*--kerb-colour:var\(--accent\)[^}]*\}/);
+    expect(css).not.toMatch(/\.item\.current[^{]*\{[^}]*animation/);
+    expect(css).toMatch(/\.dot\.waiting\{[^}]*animation:breathe var\(--dur-breath\) var\(--ease-in-out\) infinite alternate\}/);
+    expect(css).toContain("@media (prefers-reduced-motion: reduce){.dot.on,.dot.waiting,.item.waiting::before{animation:none}button{transition:none}}");
   });
 });
 
@@ -1059,16 +1110,16 @@ describe("the Kerb rules: one line, one kerb, one mark", () => {
     // The gutter mark sits in a cell one Undo tall and centres inside that, so
     // taking the row off centre as it grows leaves the mark where it was.
     expect(css).toContain(".item.done:hover .mark,.item.done:focus-within .mark{height:var(--undo-row);display:grid;place-content:center}");
-    expect(css).toContain("--undo-row:calc(var(--t-label) * 1.2 + 8px)");
+    expect(css).toContain("--undo-row:var(--control-s)");
     // And the pane's scroller does not anchor: with the pane at its end, which is
     // where the shelf is, anchoring answered the row's growth by scrolling down
     // by exactly as much and took the row — and its red Undo — up with it.
     expect(css).toContain("html{background:var(--ground);overflow-anchor:none}");
     // One source for that height: the ledge's row is the same Undo plus padding.
-    expect(css).toContain("--ledge-row:calc(var(--undo-row) + 14px + 1px)");
-    // No transition and so nothing to turn off: the pane's reduced-motion rule
-    // still names the two animations it always had, and no third one.
-    expect(css).toContain("@media (prefers-reduced-motion: reduce){.dot.on,.dot.waiting,.item.current,.item.waiting{animation:none}}");
+    expect(css).toContain("--ledge-row:calc(var(--undo-row) + 16px + 1px)");
+    // No transition on the row, so nothing of it to turn off: the pane's
+    // reduced-motion rule names the breathing and the buttons' face, and no row.
+    expect(css).toContain("@media (prefers-reduced-motion: reduce){.dot.on,.dot.waiting,.item.waiting::before{animation:none}button{transition:none}}");
     expect(css).not.toMatch(/\.item\.done[^{]*\{[^}]*transition/);
   });
 

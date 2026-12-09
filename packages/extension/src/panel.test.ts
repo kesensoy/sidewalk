@@ -178,3 +178,22 @@ describe("a walk that closes under a half-typed note", () => {
     expect(inWalk("n1", '[data-item="a"] p.draft')?.textContent).toBe("I was halfway through <this>");
   });
 });
+
+describe("the pane paints one block per walk, and the band says connected with its edge", () => {
+  it("puts the open walk's block first and the closed one under it, in #walks", async () => {
+    push([view("b1", [look("a")], { closed: true }), view("b2", [look("a")])]);
+    const blocks = [...document.querySelectorAll("#walks > .walk")];
+    expect(blocks.map(b => b.className)).toEqual(["walk", "walk closed"]);
+    expect(blocks.map(b => b.querySelector("header")?.getAttribute("data-walk-id"))).toEqual(["b2", "b1"]);
+  });
+
+  it("turns the band's lower edge green only while connected and let in", async () => {
+    const bar = document.getElementById("bar")!;
+    listener!({ t: "sw:state", state: { ...stateOf([]), connected: true } });
+    expect(bar.classList.contains("connected")).toBe(true);
+    listener!({ t: "sw:state", state: { ...stateOf([]), connected: true, needsToken: true } });
+    expect(bar.classList.contains("connected")).toBe(false);
+    listener!({ t: "sw:state", state: stateOf([]) });
+    expect(bar.classList.contains("connected")).toBe(false);
+  });
+});

@@ -549,20 +549,22 @@ test("a card waiting on the agent says so at its kerb and at its line, both brea
   await expect(card.locator(".asked .dot.waiting")).toHaveCount(1);
 
   // The kerb is painted the waiting colour and breathing it, whichever theme
-  // Chrome is in: `--kerb-breath` is the colour the one kerb animation runs on.
+  // Chrome is in. v4: the kerb is the card's `::before`, 4 px wide, painted
+  // `--kerb-colour` and breathing in opacity.
   const edge = await card.evaluate(el => {
-    const s = getComputedStyle(el);
+    const k = getComputedStyle(el, "::before");
     const dot = getComputedStyle(el.querySelector(".asked .dot")!);
     return {
-      anim: s.animationName, width: s.borderLeftWidth,
-      breath: s.getPropertyValue("--kerb-breath").trim(),
+      anim: k.animationName, width: k.width,
+      // A custom property's computed value has its var() already substituted.
+      colour: getComputedStyle(el).getPropertyValue("--kerb-colour").trim(),
       waiting: getComputedStyle(document.documentElement).getPropertyValue("--waiting").trim(),
       dotAnim: dot.animationName, dotColour: dot.backgroundColor,
     };
   });
-  expect(edge.anim).toBe("kerb");
+  expect(edge.anim).toBe("breathe");
   expect(edge.width).toBe("4px");
-  expect(edge.breath).toBe(edge.waiting);
+  expect(edge.colour).toBe(edge.waiting);
   // The dot breathes the header's own breath, in the same yellow.
   expect(edge.dotAnim).toBe("breathe");
   expect(edge.dotColour).not.toBe("rgba(0, 0, 0, 0)");

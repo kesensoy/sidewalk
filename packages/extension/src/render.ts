@@ -833,7 +833,9 @@ export function renderWalk(view: WalkView, opts: RenderOpts): string {
   // A closed walk says so once, above its cards, with the agent's closing words
   // under it; an open one with nothing left says so where its cards would be.
   const summary = view.walk.summary ? `<p class="summary">${esc(view.walk.summary)}</p>` : "";
-  if (closed) return head + `<p class="empty">${WALK_CLOSED}</p>` + summary + groups + shelf;
+  // Each walk is one block (`walkBlock`): a closed one is painted on the band's
+  // ground under its own rule, so it needs an element of its own to paint.
+  if (closed) return walkBlock(true, head + `<p class="empty">${WALK_CLOSED}</p>` + summary + groups + shelf);
   const empty = active.length ? "" : `<p class="empty">${NOTHING_LEFT}</p>`;
   // Newest on top — the row you just made is the one your eye is looking for.
   // A verdict the daemon has not acknowledged yet has no seq (-1) and is the
@@ -845,7 +847,19 @@ export function renderWalk(view: WalkView, opts: RenderOpts): string {
   const ledge = onLedge.length
     ? `<section class="ledge" data-walk-id="${w}">${[...onLedge].sort((a, b) => order(b) - order(a)).map(i => renderItem(i, view, opts, "ledge", rep)).join("")}</section>`
     : "";
-  return head + groups + empty + shelf + ledge;
+  return walkBlock(false, head + groups + empty + shelf + ledge);
+}
+
+/**
+ * One walk's block on the pane: its header, groups, shelf and ledge, in the
+ * order they were always painted. It is a ground and nothing more — it carries
+ * no `data-walk-id`, because the header and every section already do, and
+ * `walkOf` reads the nearest of those. A closed walk's block is `walk closed`,
+ * which is what puts it on the band's ground (panel.css); the ledge stays
+ * sticky to the pane's bottom inside the block of the walk it belongs to.
+ */
+function walkBlock(closed: boolean, inner: string): string {
+  return `<div class="walk${closed ? " closed" : ""}">${inner}</div>`;
 }
 
 /**

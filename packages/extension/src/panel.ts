@@ -736,6 +736,9 @@ function paint() {
   const dot = document.createElement("span");
   dot.className = `dot${state.connected ? " on" : ""}`;
   status.prepend(dot);
+  // The band says the same thing with its lower edge: pass green while the
+  // daemon is answering and has let the pane in, the edge grey otherwise.
+  document.getElementById("bar")!.classList.toggle("connected", state.connected && !state.needsToken);
   // Which empty. A port no daemon has ever answered on gets the install note;
   // everything else — including a daemon that is down right now — keeps the
   // plain one. Strictly `=== false`: an older worker does not send the field.
