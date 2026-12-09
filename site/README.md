@@ -32,6 +32,10 @@ at locally with the links it ships with. The bucket answers at
 `assets.sidewalk.sh`, and that hostname is written in the one line of
 `_redirects` and nowhere else.
 
+To look at clips the bucket does not have yet, `CLIPS=demo/out/clips node
+site/serve.mjs` answers `/clips/*` from that folder instead. It is local
+only: the deployed site never reads it, and `_redirects` is unchanged.
+
 ## The install script
 
 `install` is what `curl -fsSL https://sidewalk.sh/install | sh` runs: POSIX

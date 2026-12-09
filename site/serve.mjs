@@ -10,6 +10,11 @@
  *
  *   node site/serve.mjs              # 9360
  *   PORT=9361 node site/serve.mjs
+ *   CLIPS=demo/out/clips node site/serve.mjs
+ *
+ * `CLIPS` is for looking at clips that are not in the bucket yet: `/clips/*`
+ * is answered from that folder instead of the `_redirects` line. Local only;
+ * the deployed site never reads it, and `_redirects` is left as it is.
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -24,6 +29,8 @@ const TYPES = {
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".gif": "image/gif",
+  ".mp4": "video/mp4",
   ".jpg": "image/jpeg",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
@@ -85,12 +92,22 @@ export function redirectFor(pathname, rules) {
   return null;
 }
 
-export function startSite(port = Number(process.env.PORT ?? 9360)) {
+export function startSite(port = Number(process.env.PORT ?? 9360), clips = process.env.CLIPS) {
   const rules = readRedirects();
+  const clipsRoot = clips ? path.resolve(clips) : null;
   const headerRules = readHeaders();
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const name = url.pathname.replace(/\/+$/, "") || "/";
+
+    // Local clips first, when asked for: the bucket's copies may be older.
+    if (clipsRoot && name.startsWith("/clips/")) {
+      const clip = path.join(clipsRoot, path.normalize(name.slice("/clips/".length)));
+      const ok = clip.startsWith(clipsRoot + path.sep) && fs.existsSync(clip) && fs.statSync(clip).isFile();
+      res.writeHead(ok ? 200 : 404, { "content-type": ok ? TYPES[path.extname(clip)] ?? "application/octet-stream" : TYPES[".html"], "cache-control": "no-store" });
+      if (ok) fs.createReadStream(clip).pipe(res); else res.end("Not found");
+      return;
+    }
 
     const hop = redirectFor(name, rules);
     if (hop) {
@@ -128,5 +145,5 @@ export function startSite(port = Number(process.env.PORT ?? 9360)) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const site = await startSite();
-  console.log(`sidewalk.sh on ${site.port}`);
+  console.log(`sidewalk.sh on ${site.port}${process.env.CLIPS ? `, clips from ${path.resolve(process.env.CLIPS)}` : ""}`);
 }
