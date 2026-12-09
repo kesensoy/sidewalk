@@ -796,7 +796,26 @@ function closedView(view: WalkView, refused: Set<string> | undefined): WalkView 
   return { ...view, verdicts: view.verdicts.filter(v => !(v.seq < 1 && refused.has(v.itemId))) };
 }
 
+/** One walk as the pane would paint it alone: its block, then its ledge. */
 export function renderWalk(view: WalkView, opts: RenderOpts): string {
+  const { block, ledge } = renderWalkParts(view, opts);
+  return block + ledge;
+}
+
+/**
+ * Every walk on the pane: the blocks in order, then every ledge after the last
+ * of them. A bottom-sticky element is only ever pushed up to the pane's foot,
+ * never down to it, so a ledge pins only while its own place in #walks is
+ * below the view. Painted after the closed walks, that place is the pane's
+ * end, and the ledge stays pinned wherever the person scrolls — into the
+ * closed walks under the open one too. Each ledge carries its own
+ * `data-walk-id`, which is what routes its Undo.
+ */
+export function renderWalks(parts: { block: string; ledge: string }[]): string {
+  return parts.map(p => p.block).join("") + parts.map(p => p.ledge).join("");
+}
+
+export function renderWalkParts(view: WalkView, opts: RenderOpts): { block: string; ledge: string } {
   const closed = Boolean(view.walk.closedAt) || opts.walkClosed === true;
   if (closed) { view = closedView(view, opts.refused); opts = { ...opts, refused: undefined }; }
   const w = esc(view.walk.id);
@@ -835,7 +854,7 @@ export function renderWalk(view: WalkView, opts: RenderOpts): string {
   const summary = view.walk.summary ? `<p class="summary">${esc(view.walk.summary)}</p>` : "";
   // Each walk is one block (`walkBlock`): a closed one is painted on the band's
   // ground under its own rule, so it needs an element of its own to paint.
-  if (closed) return walkBlock(true, head + `<p class="empty">${WALK_CLOSED}</p>` + summary + groups + shelf);
+  if (closed) return { block: walkBlock(true, head + `<p class="empty">${WALK_CLOSED}</p>` + summary + groups + shelf), ledge: "" };
   const empty = active.length ? "" : `<p class="empty">${NOTHING_LEFT}</p>`;
   // Newest on top — the row you just made is the one your eye is looking for.
   // A verdict the daemon has not acknowledged yet has no seq (-1) and is the
@@ -847,16 +866,19 @@ export function renderWalk(view: WalkView, opts: RenderOpts): string {
   const ledge = onLedge.length
     ? `<section class="ledge" data-walk-id="${w}">${[...onLedge].sort((a, b) => order(b) - order(a)).map(i => renderItem(i, view, opts, "ledge", rep)).join("")}</section>`
     : "";
-  return walkBlock(false, head + groups + empty + shelf + ledge);
+  // Apart from the block, not in it: sticky only sticks inside its parent, so in
+  // the block the ledge left the pane's foot once its walk scrolled out of view.
+  // `renderWalks` paints it in #walks itself, after every block.
+  return { block: walkBlock(false, head + groups + empty + shelf), ledge };
 }
 
 /**
- * One walk's block on the pane: its header, groups, shelf and ledge, in the
- * order they were always painted. It is a ground and nothing more — it carries
- * no `data-walk-id`, because the header and every section already do, and
+ * One walk's block on the pane: its header, groups and shelf, in the order
+ * they were always painted. It is a ground and nothing more — it carries no
+ * `data-walk-id`, because the header and every section already do, and
  * `walkOf` reads the nearest of those. A closed walk's block is `walk closed`,
- * which is what puts it on the band's ground (panel.css); the ledge stays
- * sticky to the pane's bottom inside the block of the walk it belongs to.
+ * which is what puts it on the band's ground (panel.css). An open walk's ledge
+ * is not in its block: `renderWalks` paints it after the last block.
  */
 function walkBlock(closed: boolean, inner: string): string {
   return `<div class="walk${closed ? " closed" : ""}">${inner}</div>`;

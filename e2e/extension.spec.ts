@@ -798,6 +798,50 @@ test("Undo on a ledge row hands the card straight back, and the ledge goes with 
   expect((await agentWait("w-ledge-undo", 0)).verdicts).toEqual([]);
 });
 
+test("the ledge stays pinned to the pane's bottom when scrolled down past its walk into closed ones", async () => {
+  // 1.4 wrapped each walk in a block, and the ledge went inside it: sticky only
+  // sticks within its parent, so once the open walk's block scrolled out of
+  // view the ledge went with it. One open walk above two closed ones.
+  const { site, panel } = await setup("w-pin-c1");
+  await panel.setViewportSize({ width: 360, height: 600 });
+  await addItems("w-pin-c1", Array.from({ length: 6 }, (_, n) => lookItem(`a${n}`)));
+  await expect(panel.locator('section[data-walk-id="w-pin-c1"] [data-item="a5"]')).toBeVisible({ timeout: 10_000 });
+  expect((await post("/walks/w-pin-c1/close", { summary: "e2e" })).status).toBe(200);
+  await openWalk("w-pin-c2");
+  await showWalk(panel, "w-pin-c2");
+  await addItems("w-pin-c2", Array.from({ length: 6 }, (_, n) => lookItem(`b${n}`)));
+  await expect(panel.locator('section[data-walk-id="w-pin-c2"] [data-item="b5"]')).toBeVisible({ timeout: 10_000 });
+  expect((await post("/walks/w-pin-c2/close", { summary: "e2e" })).status).toBe(200);
+  await openWalk("w-pin");
+  await showWalk(panel, "w-pin");
+  await addItems("w-pin", [lookItem("p0"), lookItem("p1")]);
+  await expect(panel.locator('[data-walk-id="w-pin"] [data-item="p0"]')).toBeVisible({ timeout: 10_000 });
+  await clickInPanel(panel, site, '[data-walk-id="w-pin"] button[data-kind="pass"][data-for="p0"]');
+  const ledge = panel.locator('section.ledge[data-walk-id="w-pin"]');
+  await expect(ledge.locator('[data-item="p0"]')).toBeVisible({ timeout: 10_000 });
+  // The order on the pane: the open walk's block, the closed ones, its ledge.
+  const order = await panel.evaluate(() => [...document.querySelectorAll("#walks > *")].map(e => `${e.className}:${e.getAttribute("data-walk-id") ?? e.querySelector("header")?.getAttribute("data-walk-id")}`));
+  expect(order[0]).toBe("walk:w-pin");
+  expect(order.at(-1)).toBe("ledge:w-pin");
+  expect(order).toEqual(expect.arrayContaining(["walk closed:w-pin-c2", "walk closed:w-pin-c1"]));
+  // Part way down, inside the closed walks: pinned to the foot there too.
+  await panel.evaluate(() => window.scrollTo(0, (document.scrollingElement!.scrollHeight - window.innerHeight) / 2));
+  const mid = await panel.evaluate(() => ({ b: document.querySelector('section.ledge[data-walk-id="w-pin"]')!.getBoundingClientRect().bottom, h: window.innerHeight }));
+  expect(Math.abs(mid.b - mid.h), `ledge bottom ${mid.b} vs view ${mid.h} half way down`).toBeLessThan(2);
+  // Scrolled all the way down: the open walk's block is out of view, and the
+  // ledge is still flush with the pane's bottom, over the closed walks.
+  await panel.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
+  const at = await panel.evaluate(() => {
+    const l = document.querySelector('section.ledge[data-walk-id="w-pin"]')!.getBoundingClientRect();
+    const b = document.querySelector('header[data-walk-id="w-pin"]')!.closest(".walk")!.getBoundingClientRect();
+    return { ledgeBottom: l.bottom, ledgeTop: l.top, blockBottom: b.bottom, h: window.innerHeight, y: document.scrollingElement!.scrollTop };
+  });
+  expect(at.y, "the pane scrolled").toBeGreaterThan(0);
+  expect(at.blockBottom, "the open walk's block is above the view").toBeLessThan(0);
+  expect(Math.abs(at.ledgeBottom - at.h), `ledge bottom ${at.ledgeBottom} vs view ${at.h}`).toBeLessThan(2);
+  expect(at.ledgeTop).toBeGreaterThan(at.h / 2);
+});
+
 test("a Done shelf row opens out on hover and on focus, and the red Undo does not move under the hand", async () => {
   // The owner, 2026-10-04: "when hovering over a line on the done ledge do you think
   // we can expand on hover to at least show the full untruncated title? If i'm

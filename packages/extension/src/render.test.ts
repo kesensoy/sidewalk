@@ -138,8 +138,10 @@ describe("render helpers", () => {
     // Newest on top, and the ledge is the last thing in the walk.
     expect([...ledge.matchAll(/data-item="(\w)"/g)].map(m => m[1])).toEqual(["d", "c", "b", "a"]);
     expect(html.indexOf('<section class="ledge"')).toBeGreaterThan(html.indexOf('class="group"'));
-    // Last inside the walk's own block, which closes right after it.
-    expect(html.trimEnd().endsWith("</section></div>")).toBe(true);
+    // Right after the walk's own block, not inside it: sticky only sticks within
+    // its parent, and the ledge has to stay pinned past the end of its walk.
+    expect(html.slice(html.indexOf('<section class="ledge"') - 6, html.indexOf('<section class="ledge"'))).toBe("</div>");
+    expect(html.trimEnd().endsWith("</section>")).toBe(true);
     // A verdict the daemon has not acknowledged (seq -1) is the newest there is.
     const local = renderWalk({ ...view, verdicts: [...view.verdicts, v("e", "pass", -1)] }, { drafts: new Map() });
     const order = local.slice(local.indexOf('<section class="ledge"'));
@@ -242,24 +244,25 @@ describe("render helpers", () => {
     expect(html).toContain('<header data-walk-id="walk-b">');
     expect(html).toContain('<section class="group" data-walk-id="walk-b">');
   });
-  it("wraps each walk in one block: header, groups, shelf, ledge, in that order, with the ids where they were", () => {
+  it("wraps each walk in one block: header, groups, shelf, in that order, with the ids where they were, and the ledge right after it", () => {
     // v4 paints a closed walk on the band's ground, which needs an element per
     // walk to paint. The block is a ground only: no `data-walk-id` of its own,
-    // and every section and the header still carry theirs.
+    // and every section and the header still carry theirs. The ledge is the
+    // block's next sibling, so it can stay pinned past the walk's end.
     const walk = { id: "w-open", project: "p", title: "t", buildRef: "b", openedAt: "", delivered: 1 };
     const items = [look("a", 1, "g1"), look("b", 2, "g1"), look("c", 3, "g2")];
     const html = renderWalk({ walk, items, verdicts: [v("a", "pass", 1), v("b", "issue", 2)], lastSeenSeq: 3 }, { drafts: new Map() });
     expect(html.startsWith('<div class="walk"><header data-walk-id="w-open">')).toBe(true);
-    expect(html.endsWith("</div>")).toBe(true);
     document.body.innerHTML = html;
-    const block = document.body.firstElementChild!;
-    expect(document.body.children).toHaveLength(1);
+    const [block, ledge] = [...document.body.children];
+    expect(document.body.children).toHaveLength(2);
     expect(block.className).toBe("walk");
     expect(block.hasAttribute("data-walk-id")).toBe(false);
-    expect([...block.children].map(c => `${c.localName}.${c.className}`)).toEqual(["header.", "section.group", "section.group shelf", "section.ledge"]);
-    for (const c of block.children) expect(c.getAttribute("data-walk-id")).toBe("w-open");
+    expect([...block.children].map(c => `${c.localName}.${c.className}`)).toEqual(["header.", "section.group", "section.group shelf"]);
+    expect(`${ledge.localName}.${ledge.className}`).toBe("section.ledge");
+    for (const c of [...block.children, ledge]) expect(c.getAttribute("data-walk-id")).toBe("w-open");
     // Every card in it still resolves to its walk off its own section.
-    for (const el of block.querySelectorAll("[data-item]")) expect(el.closest("[data-walk-id]")?.getAttribute("data-walk-id")).toBe("w-open");
+    for (const el of document.body.querySelectorAll("[data-item]")) expect(el.closest("[data-walk-id]")?.getAttribute("data-walk-id")).toBe("w-open");
   });
   it("paints a closed walk as a `walk closed` block: closed line, summary, then the shelf, nothing to press", () => {
     const walk = { id: "w-shut", project: "p", title: "Shut", buildRef: "b", openedAt: "", closedAt: "x", summary: "All done." };

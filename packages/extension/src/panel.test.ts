@@ -153,6 +153,22 @@ describe("two cards with one id on two walks keep their own state", () => {
     expect(outgoing("panel:submit")[0]).toMatchObject({ walk: "t2", verdict: { itemId: "s", steps: [false, false] } });
   });
 
+  it("ticks survive an Ask, which leaves the card open", async () => {
+    push([view("k1", [seqItem("s")])]);
+    const box = inWalk("k1", 'input[data-step="1"][data-for="s"]') as HTMLInputElement;
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    type("k1", "s", "which button?");
+    await press("k1", 'button[data-kind="ask"][data-for="s"]');
+    expect(outgoing("panel:submit")[0]).toMatchObject({ walk: "k1", verdict: { itemId: "s", kind: "ask", text: "which button?", steps: [false, true] } });
+    // The worker's answer: the ask is on the record, and the card is still open.
+    push([view("k1", [seqItem("s")], { verdicts: [verdict("s", "ask", 5, "which button?")] })]);
+    expect((inWalk("k1", 'input[data-step="1"][data-for="s"]') as HTMLInputElement).checked).toBe(true);
+    // And the verdict after it still carries them.
+    await press("k1", 'button[data-kind="pass"][data-for="s"]');
+    expect(outgoing("panel:submit")[1]).toMatchObject({ walk: "k1", verdict: { itemId: "s", kind: "pass", steps: [false, true] } });
+  });
+
   it("choices", async () => {
     push([view("c1", [question("q")]), view("c2", [question("q")])]);
     const a = inWalk("c1", 'input[type="radio"][value="A"]') as HTMLInputElement;
@@ -185,6 +201,18 @@ describe("the pane paints one block per walk, and the band says connected with i
     const blocks = [...document.querySelectorAll("#walks > .walk")];
     expect(blocks.map(b => b.className)).toEqual(["walk", "walk closed"]);
     expect(blocks.map(b => b.querySelector("header")?.getAttribute("data-walk-id"))).toEqual(["b2", "b1"]);
+  });
+
+  it("paints an open walk's ledge in #walks itself, after every block, so it stays pinned past the walk's end", async () => {
+    // Sticky only sticks inside its parent, and a bottom-sticky box is only ever
+    // pushed up to the foot, never down: inside the walk's block, or between it
+    // and the closed walks, the ledge scrolled away with its walk.
+    push([view("l1", [look("a")], { closed: true }), view("l2", [look("a"), look("b")], { verdicts: [verdict("b", "pass", 5)] })]);
+    const kids = [...document.querySelectorAll("#walks > *")];
+    expect(kids.map(k => k.className)).toEqual(["walk", "walk closed", "ledge"]);
+    expect(kids[2].getAttribute("data-walk-id")).toBe("l2");
+    expect(document.querySelector(".walk .ledge")).toBeNull();
+    expect(inWalk("l2", 'button[data-undo-now="b"]')).not.toBeNull();
   });
 
   it("turns the band's lower edge green only while connected and let in", async () => {

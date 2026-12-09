@@ -205,7 +205,8 @@ if (heroCmd) addCopy(heroCmd.querySelector("pre"), heroCmd, true);
     const shelf = done.length ? `<section class="group shelf" data-walk-id="${w}"><h2 aria-level="3">Done<span class="count">${done.length}</span></h2>${done.map(i => renderItem(i, "shelf")).join("")}</section>` : "";
     // Newest on top: the row you just made is the one your eye is looking for.
     const ledge = ledgeItems.length ? `<section class="ledge" data-walk-id="${w}">${[...ledgeItems].sort((a, b) => lastAnswer(b.id).seq - lastAnswer(a.id).seq).map(i => renderItem(i, "ledge")).join("")}</section>` : "";
-    return `<div class="walk">${head}${groups}${empty}${shelf}${ledge}</div>`;
+    // After the block, not in it, as panel.ts's renderWalk paints it.
+    return `<div class="walk">${head}${groups}${empty}${shelf}</div>${ledge}`;
   };
 
   // A button that cannot do anything yet says so by being dead.
@@ -332,7 +333,7 @@ if (heroCmd) addCopy(heroCmd.querySelector("pre"), heroCmd, true);
     if (needsText(kind) && !text.trim()) return;
     const steps = item.kind === "sequence" ? item.steps.map((_, n) => Boolean(ticks.get(id)?.[n])) : undefined;
     drafts.delete(id);
-    ticks.delete(id); // as panel.ts does, an ask included
+    if (kind !== "ask") ticks.delete(id); // as panel.ts does: an Ask leaves the card open, ticks and all
     const v = { itemId: id, kind, text, steps, seq: ++seq, at: Date.now() };
     verdicts.push(v);
     if (kind === "ask") {

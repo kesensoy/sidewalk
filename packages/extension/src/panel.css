@@ -394,13 +394,19 @@ p.refused{color:var(--issue)}
    collapse and pin and stick to the screen for a bit." Both: the card leaves
    the list at once, and its line pins here until the agent's read lands.
 
-   Last in its walk and sticky to the pane's bottom, so the list moves under it
-   and it does not. Ground-coloured, because what passes behind it must not show
-   through. No heading and no words of its own. */
+   Last in #walks, after every walk's block, and sticky to the pane's bottom, so
+   the list moves under it and it does not — the closed walks under the open
+   one included. A bottom-sticky box is only ever pushed up to the pane's foot,
+   never down to it, so it pins only while its own place is below the view:
+   inside its walk's block (sticky sticks within its parent) or between that
+   block and the closed ones, it scrolled away with its walk. Ground-coloured
+   edge to edge, because what passes behind it (a closed walk's band too) must
+   not show through; its rule is inset to the blocks' padding, where the cards
+   are. No heading and no words of its own. */
 .ledge{
   position:sticky;bottom:env(safe-area-inset-bottom,0px);
-  margin-top:var(--space-md);padding-top:var(--space-xs);
-  background:var(--ground);border-top:var(--hair) solid var(--edge);
+  padding:calc(var(--space-xs) + var(--hair)) var(--space-sm) 0;
+  background:linear-gradient(var(--edge),var(--edge)) var(--space-sm) 0/calc(100% - 2 * var(--space-sm)) var(--hair) no-repeat,var(--ground);
   /* Three rows, then it scrolls inside itself — the ledge is a receipt, never
      the pane. The 9 px is its own padding and rule, which the border box
      counts. */
@@ -470,9 +476,10 @@ p.refused{color:var(--issue)}
    their marks. It takes no verdicts, so nothing on it is a slab to press except
    the cards that were never answered, which keep their slab so their words and
    their Copy stay readable. The last walk on the pane runs its ground to the
-   pane's foot, so the band does not stop mid-air. */
+   pane's foot, so the band does not stop mid-air — the last walk, not the last
+   child: the ledges come after it. */
 .walk.closed{background:var(--band);border-top:var(--hair) solid var(--edge)}
-.walk.closed:last-child{flex:1}
+.walk.closed:not(:has(~ .walk)){flex:1}
 .walk.closed header h1{font-size:var(--t-card);color:var(--on-band)}
 .walk.closed .empty{margin:var(--space-xs) 0 0;font-size:var(--t-label);font-weight:700;color:var(--on-band)}
 .walk.closed .summary{margin:var(--space-2xs) 0 0}

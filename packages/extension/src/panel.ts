@@ -1,6 +1,6 @@
 import type { ConnectAnswer, GoResult, SwState, SwToPanel, PanelToSw, TokenAnswer, TokenCheck, VerdictDraft } from "./protocol.js";
 import { NO_ACCESS_SAID, badSelectorLine } from "./expect.js";
-import { COPIED_LABEL, COPIED_NOTE, COPY_LABEL, SECRET_DOTS, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, applyChoices, drainPercent, needsText, orderWalks, refusalsFor, needsTokenLine, receiptSay, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalk, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, forWalk, inWalk, walkOf, type Choices, type Connecting, type Mending, type PerWalk } from "./render.js";
+import { COPIED_LABEL, COPIED_NOTE, COPY_LABEL, SECRET_DOTS, TOKEN_PLACEHOLDER, TOKEN_STORED_DESC, applyChoices, drainPercent, needsText, orderWalks, refusalsFor, needsTokenLine, receiptSay, renderEmpty, renderFirstRun, renderTokenHow, renderTokenNotice, renderVersionNotice, renderWalkParts, renderWalks, restoreFocus, snapshotFocus, syncVerdictButtons, tokenSay, forWalk, inWalk, walkOf, type Choices, type Connecting, type Mending, type PerWalk } from "./render.js";
 import { type Area, type Stopped, ASK_TIMEOUT_MS, NATIVE_PERMISSION, armConnect, askHost, askStop, canAskHere, freshRuntime, takeArmed } from "./native.js";
 import { noticeHalf } from "./version.js";
 import { StoreCheck, updateStatus } from "./store.js";
@@ -749,13 +749,13 @@ function paint() {
   // Parsed apart from the page and checked before it is live (`markup.ts`),
   // never assigned to innerHTML as a string.
   setMarkup(document.getElementById("walks")!,
-    orderWalks(state.walks).map(w => {
+    renderWalks(orderWalks(state.walks).map(w => {
       // Each walk's own refusals: item ids are the agent's, and a closed walk's
       // `a` is not the open walk's `a`.
       const r = refusalsFor(w.walk, state.refused ?? []);
       const id = w.walk.id;
-      return renderWalk(w, { drafts: inWalk(drafts, id), refused: r.items, walkClosed: r.closed, confirming: confirming.get(id) ?? new Set(), ticks: inWalk(ticks, id), now: Date.now(), graceMs: state.graceMs });
-    }).join("") || empty);
+      return renderWalkParts(w, { drafts: inWalk(drafts, id), refused: r.items, walkClosed: r.closed, confirming: confirming.get(id) ?? new Set(), ticks: inWalk(ticks, id), now: Date.now(), graceMs: state.graceMs });
+    })) || empty);
   // The pane's own version is the manifest's. chrome.runtime.getManifest is
   // WebExtension-standard (Firefox has it), not Chrome-only.
   const mine = chrome.runtime.getManifest().version;
@@ -990,7 +990,9 @@ document.addEventListener("click", async e => {
   const steps = item?.kind === "sequence" ? item.steps.map((_, n) => Boolean(inWalk(ticks, walk).get(id)?.[n])) : undefined;
   inWalk(drafts, walk).delete(id);
   inWalk(choices.options, walk).delete(id);
-  inWalk(ticks, walk).delete(id);
+  // The ticks stay through an Ask: the card stays open, the person is mid-path,
+  // and the answer they ask about is the one the ticks are part of.
+  if (kind !== "ask") inWalk(ticks, walk).delete(id);
   // Nothing scrolls. An Ask leaves the card open where it is; every other
   // verdict takes it out of the list and onto the ledge, so what was under it
   // slides up into its place and the person is left where they were standing.

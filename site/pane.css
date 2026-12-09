@@ -135,7 +135,7 @@
 .pane .confirm{grid-column:1/-1;font-size:var(--t-label);line-height:1.4}
 .pane .confirm.held{font-weight:700;color:var(--issue)}
 .pane .confirm ~ .undo{grid-column:1/-1}
-.pane .ledge{position:sticky;bottom:env(safe-area-inset-bottom,0px); margin-top:var(--space-md);padding-top:var(--space-xs); background:var(--ground);border-top:var(--hair) solid var(--edge); max-height:calc(var(--ledge-row) * 3 + 9px);overflow-y:auto;overscroll-behavior:contain;}
+.pane .ledge{position:sticky;bottom:env(safe-area-inset-bottom,0px); padding:calc(var(--space-xs) + var(--hair)) var(--space-sm) 0; background:linear-gradient(var(--edge),var(--edge)) var(--space-sm) 0/calc(100% - 2 * var(--space-sm)) var(--hair) no-repeat,var(--ground); max-height:calc(var(--ledge-row) * 3 + 9px);overflow-y:auto;overscroll-behavior:contain;}
 .pane .item.on-ledge{margin:0 0 var(--hair);border-radius:0;overflow:hidden}
 .pane .item.on-ledge::before{border-radius:0}
 .pane .item.on-ledge:last-child{margin-bottom:0}
@@ -157,7 +157,7 @@
 .pane .item.done .reply{display:none}
 .pane .item.done:hover .reply,.pane .item.done:focus-within .reply{display:grid;grid-column:2/-1}
 .pane .walk.closed{background:var(--band);border-top:var(--hair) solid var(--edge)}
-.pane .walk.closed:last-child{flex:1}
+.pane .walk.closed:not(:has(~ .walk)){flex:1}
 .pane .walk.closed header h1{font-size:var(--t-card);color:var(--on-band)}
 .pane .walk.closed .empty{margin:var(--space-xs) 0 0;font-size:var(--t-label);font-weight:700;color:var(--on-band)}
 .pane .walk.closed .summary{margin:var(--space-2xs) 0 0}
