@@ -366,6 +366,11 @@ if (heroCmd) addCopy(heroCmd.querySelector("pre"), heroCmd, true);
     };
     prefs.querySelector("#scale-down").addEventListener("click", () => step(-1));
     prefs.querySelector("#scale-up").addEventListener("click", () => step(1));
+    // Screenshots: the choice shows, as in the panel. Nothing is captured here.
+    const shots = [...prefs.querySelectorAll("#shots-always, #shots-issues, #shots-never")];
+    for (const b of shots) b.addEventListener("click", () => {
+      for (const o of shots) { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", String(o === b)); }
+    });
   }
 
   // The step ticks itself when the line is really copied: the hero's Copy
