@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.4.0 — 2026-12-12 — a new look for the pane and the site
+
+- **Verdict buttons sit in two rows.** Pass, Pass + note and Issue are on the
+  first, each underlined in its verdict colour. Skip and Ask are on the second,
+  in a lighter weight.
+- **Go is the one filled button.** Connect, Restart walkd and the chosen
+  setting in the gear are outlined. The red Undo that asks before taking back
+  an answer the agent has read stays filled.
+- **The card you are on is raised, with a still blue kerb.** A card waiting on
+  the agent has a yellow kerb that breathes. The status dot and the dot on the
+  asked line are still there.
+- **A closed walk looks closed.** It sits on the band's ground with a smaller
+  title, and its cards are rows with a mark.
+- **Notices run edge to edge under the status bar.** The bar's lower edge is
+  green while the pane is connected.
+- **Text and controls are larger.** Body text is 16px and a button is 36px
+  tall, 44px on a touch screen. Both still follow the gear's text size.
+- **Answered cards stay pinned at the foot of the pane** wherever it is
+  scrolled, closed walks included.
+- **Ask keeps the steps you ticked.** It used to clear them.
+- **The site is rebuilt.** The install line is at the top with a Copy button.
+  Beside it is a working pane with two cards about the page itself: Go outlines
+  the headline, and a step ticks when you copy the line. The clips and store
+  screenshots are recorded again with the new pane.
+
 ## 1.3.0 — 2026-12-02 — the rules moved to where they are read
 
 - **The server's instructions are the loop and nothing else.** Claude Code
